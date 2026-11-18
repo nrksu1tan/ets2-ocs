@@ -1,120 +1,230 @@
-# OCS — Offline Company Simulation for Euro Truck Simulator 2
+<p align="center">
+  <img src="docs/assets/logo.svg" width="112" alt="OCS logo">
+</p>
 
-Your hired drivers keep working while ETS2 is closed. One real hour is one hour on the road:
-a driver who was on the way keeps driving, rests when the rules say so, delivers, and takes the next job
-from the game's own freight market. When you come back, OCS writes the result into a new save and you
-continue from there.
+<h1 align="center">OCS — Offline Company Simulation</h1>
 
-[Русская версия](README.ru.md)
+<p align="center">
+  <b>Your hired drivers in Euro Truck Simulator 2 keep working while the game is closed.</b><br>
+  One real hour is one hour on the road. When you come back, you continue from a normal save.
+</p>
 
-## What you get
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/download-latest%20release-E87E24?style=for-the-badge" alt="Download"></a>
+</p>
 
-- Live view of the company while the game is closed: who is driving, who rests, progress, delivery time in real time.
-- Jobs that were in progress continue **in the game's own format** — after loading, the game drives and pays them itself.
-- Drivers who finish offline take a new job (cargo, ADR class, distance limits, urgency and skill preference follow the game's rules).
-- Offline deliveries go into the driver, garage and truck profit logs; XP and skill levels grow by the training priority.
-- Running costs work like the game's own driver simulation: wage, maintenance and fuel per km, cargo damage, and
-  trips home without cargo when there is no return job.
-- Time keeps running for the company too: daily loan payments are taken for the offline days, trucks' odometers
-  grow, and the freight market renews (offers expire, drivers take them, companies put up new ones).
-- Offline deliveries appear in the game's statistics on the days they happened, not all on one day.
-- Money in your profile's currency, city and cargo names in your game language.
-- Statistics (offline profit per day, per-driver totals, estimate vs. what the game actually paid) and warnings
-  (broken or missing trucks, idle drivers, loan payments the balance may not cover).
-- Driver names and photos — pick any of the portraits that ship with the game.
-- Tray icon with status, notifications and autostart.
-- Optional Steam launch option, so starting the game from Steam applies the offline time first.
-- Restore from any backup in two clicks; updates itself from the releases page.
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/ETS2-1.62%20tested-E87E24" alt="ETS2 1.62 tested">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
+  <img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="GPL-2.0">
+  <img src="https://img.shields.io/badge/status-beta-yellow" alt="beta">
+</p>
 
-## Install
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#is-it-safe-for-my-saves">Safety</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="README.ru.md">Русский</a>
+</p>
 
-1. Download `OCS-<version>-win-x64.zip` from the releases page and unzip it anywhere.
-2. Run `OCS.exe`. No installer and no .NET runtime needed. Windows 10/11 x64.
-3. Pick your profile and press **Connect profile**. OCS takes a full backup of the profile first.
+<p align="center">
+  <img src="docs/assets/screenshot-main.png" alt="OCS main window: drivers on the road, offline jobs and their pay" width="900">
+</p>
 
-**Steam Cloud profiles** are never written to: Steam keeps its own list and checksums of those files. Pick the
-profile and press **Create "OCS <name>"** — OCS makes a local copy and works with it; the original stays as it is.
+## Why
 
-**Back to playing without OCS.** The **⇄ <name>** link next to the profile list opens both profiles side by side:
-- *Move progress back* takes a full backup of the original, then adds one save "From OCS" to it (slot 9901); its other
-  saves are not changed. In the game pick the original profile and press Continue. A Steam Cloud original has to be
-  made local for this once (in the game: *Profile → Edit* → untick *Use Steam Cloud*); tick it again afterwards and
-  the game uploads it.
-- *Take the progress* does the opposite: if you played the original without OCS, its newest save becomes the base of
-  the copy, and offline time counts from when you last played it.
+In ETS2 your company only lives while the game runs. Close the game and every truck stops in the middle of the road.
+OCS keeps the company running in real time while you are away — a driver who was on the way keeps driving, rests
+when the rules say so, delivers and takes the next job from the game's own freight market — and then writes the
+result into a new save **in the game's own format**. Load it and the game carries on as if it had been running.
 
-## Daily use
+## Features
 
-1. Quit ETS2 as usual. OCS stays in the tray.
-2. When you want to play, press **Sync and start ETS2**.
-3. In the game, press **Continue** or load the **OCS · …** save (it is the newest one).
+**The drivers**
+- Jobs that were in progress continue natively: after loading, the game drives and pays them itself.
+- Drivers who finish offline take a new job that fits their ADR class, distance limit, urgency skill and training
+  priority — the same rules the game uses.
+- Driving and rest follow the game's schedule (62 km/h, 11 h at the wheel, 9 h rest), minute for minute.
+- XP and skill levels grow by the training priority; offline deliveries go into the driver, garage and truck logs.
 
-After the next game session OCS checks the game log and shows whether the synced save was really loaded.
+**The company**
+- Running costs like the game's own driver simulation: wage, maintenance and fuel per km, cargo damage, trips home
+  without cargo when there is no return job.
+- Time keeps running: daily loan payments for the offline days, truck odometers, a freight market that renews
+  (offers expire, drivers take them, companies put up new ones).
+- Offline deliveries show up in the game's statistics on the days they happened.
 
-**Starting from Steam.** *Settings → Start from Steam…* gives you a line like
-`"C:\Games\OCS\OCS.exe" --sync %command%`. Paste it into Steam → ETS2 → Properties → General → Launch options.
-From then on Steam starts OCS, OCS syncs (a small window shows it), and then starts the game and waits for it —
-Steam still counts the play time. With nothing to sync, the game simply starts.
+**The app**
+- Live view while the game is closed: who is driving, who rests, progress and delivery time in real time.
+- Statistics: offline profit per day, totals per driver, estimate vs. what the game actually paid.
+- Warnings: broken or missing trucks, idle drivers, loan payments the balance may not cover.
+- Money in your profile's currency, city and cargo names in your game language; English and Russian UI.
+- Driver names and photos from the portraits that ship with the game.
+- Tray icon, notifications, autostart, Steam launch option, restore from backup, self-update.
+
+<p align="center">
+  <img src="docs/assets/screenshot-statistics.png" alt="Statistics: offline profit per day and per driver" width="900">
+</p>
+
+## Quick start
+
+1. Download `OCS-<version>-win-x64.zip` from the [releases page](../../releases/latest) and unzip it anywhere.
+2. Run `OCS.exe`. No installer and no .NET runtime needed.
+   The exe is not code-signed yet, so SmartScreen may warn on the first start: *More info → Run anyway*.
+3. Pick your profile:
+   - **local profile** → **Connect profile** (a full backup of the profile is taken first);
+   - **Steam Cloud profile** → **Create "OCS &lt;name&gt;"** — OCS makes a local copy and works with it,
+     the original stays untouched.
+4. Quit ETS2 as usual. OCS stays in the tray and the company keeps working.
+5. Back to the game: **Sync and start ETS2**, then press **Continue** in the game.
+
+### Start from Steam (optional)
+
+*Settings → Start from Steam…* gives you a line like this:
+
+```
+"C:\Games\OCS\OCS.exe" --sync %command%
+```
+
+Paste it into Steam → ETS2 → *Properties* → *General* → *Launch options*. From then on starting the game from Steam
+applies the offline time first (a small window shows it), then starts the game. Steam still counts your play time.
+
+### Back to playing without OCS
+
+The **⇄ &lt;name&gt;** link next to the profile list shows the original profile and its OCS copy side by side:
+
+| | |
+|---|---|
+| **Move progress back** | Takes a full backup of the original, then adds one save *From OCS* to it. Its other saves are not changed. A Steam Cloud original has to be made local once (in the game: *Profile → Edit* → untick *Use Steam Cloud*); tick it again afterwards and the game uploads it. |
+| **Take the progress** | If you played the original without OCS, its newest save becomes the base of the copy, and offline time counts from when you last played it. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[You quit ETS2] --> B[OCS runs the company<br/>in real time]
+    B --> C[Sync writes a new save<br/>OCS · offline …]
+    C --> D[Continue in the game]
+    D --> A
+```
+
+A hired driver's whole schedule — rest start, rest end, delivery — is stored in the save as events at absolute game
+minutes. OCS moves those events by the time you were away, so the game itself fires them after loading: the driver
+wakes up, delivers and gets paid by the game. For jobs that start and finish while you are away, OCS writes the
+deliveries into the logs the same way the game does, with pay calibrated on what the game paid your drivers before.
+
+Everything was worked out from real saves and the game's own definition files, and verified by loading edited saves
+in the game. The details and the evidence: [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Is it safe for my saves?
 
-- OCS never changes or deletes existing saves. Every sync is a separate slot (`save\9900`).
-- A full zip of the profile is taken when it is connected, and another backup before every write
-  (`%LOCALAPPDATA%\OCS\backups`).
-- It writes only while the game is closed. Each write goes to a temp folder, is read back and checked
-  ("only the intended values changed") before it replaces anything.
-- Your own character, truck and experience are never modified.
-- Don't like the result? Load your usual autosave in the game, or *Settings → Restore from a backup…*
-  (the current state is zipped again before anything is restored).
-- After a game update OCS checks that every field it reads and writes is still in the save with the same type.
-  If something changed it refuses to write; if the version is merely new, it asks once before the first sync.
+| | |
+|---|---|
+| Existing saves | Never changed or deleted. Every sync is a separate slot (`OCS · offline …`). |
+| Backups | A full zip of the profile when it is connected, another one before every write, restore in two clicks (*Settings → Restore from a backup…*). |
+| Writing | Only while the game is closed. Each write goes to a temp folder, is read back and compared ("only the intended values changed") before it replaces anything. |
+| Steam Cloud | Never written to. OCS works with a local copy. |
+| Your character | Your own driver, truck and experience are never modified. |
+| Game updates | Before writing, OCS checks that every field it reads and writes is still in the save with the same type. If something changed it refuses to write. |
 
-## Honest limitations
+<details>
+<summary><b>Honest limitations</b></summary>
 
 - Money for jobs that start **and** finish offline is an estimate: the game's formula
-  (`unit_reward_per_km × units × km`) calibrated on what the game actually paid your drivers — entries OCS wrote
-  itself are left out, so the estimate never learns from its own guesses. The job in progress at sync time is paid
-  by the game itself. The Statistics tab shows how close the estimates are.
-- Cargo damage and trips home without cargo use the game's numbers (`driver_max_cargo_damage`,
-  `driver_no_return_job_prob`); the game says both "decrease with skill" but not how, so OCS uses the fragile skill
-  for damage and the base probability for empty runs. Damage is drawn so that the average pay stays the same.
-- A driver who is still driving home empty at sync time is left idle in the city where that trip started;
-  the game decides from there. Hired drivers have no breakdowns or fines in the game, so OCS has none either.
-- The game calendar does not move: offline time is placed before the moment you left (that is how the jobs in
-  progress continue), so offline deliveries and loan payments are booked on those earlier game days.
+  (`unit_reward_per_km × units × km`) calibrated on what the game actually paid your drivers. Entries OCS wrote itself
+  are left out, so the estimate never learns from its own guesses. The job in progress at sync time is paid by the
+  game itself. The Statistics tab shows how close the estimates are.
+- Cargo damage and empty runs home use the game's numbers (`driver_max_cargo_damage`, `driver_no_return_job_prob`).
+  The game says both "decrease with skill" but not how; OCS uses the fragile skill for damage and the base
+  probability for empty runs. Damage is drawn so that the average pay stays the same.
+- The game calendar does not move: offline time is placed before the moment you left (that is how jobs in progress
+  continue), so offline deliveries and loan payments are booked on those earlier game days.
 - A loan that would be paid off completely offline keeps its last installment; the game takes it and closes the loan.
-- New market offers are built from what the save shows: cargo each company ships, companies that take that cargo,
-  distances of known routes. They are close to the game's offers but not generated by the game itself.
+- New market offers are built from what the save shows (cargo each company ships, companies that take it, known
+  routes). They are close to the game's offers but not generated by the game itself.
+- A driver still driving home empty at sync time is left idle where that trip started; the game decides from there.
+- Hired drivers have no breakdowns or fines in the game, so OCS has none either.
 - Driver names are not stored in the game files, so OCS shows *Driver #108* unless you type a name.
-- Tested on ETS2 1.62 (save version 105) with real saves.
-- Saving over the **OCS · …** slot in the game: the next sync replaces it (it is OCS's slot).
 - Training priority values 5, 7 and 8 are inferred, not confirmed.
+- Tested on ETS2 1.62 (save version 105).
 
-How it works, with the evidence: [docs/how-it-works.md](docs/how-it-works.md).
+</details>
 
-## Build from source
+## FAQ
 
-```
+<details>
+<summary><b>Is this a cheat?</b></summary>
+
+No more than leaving the game running overnight. Drivers follow the game's own rules for jobs, driving time, rest,
+skills and pay; the company pays wages, fuel, maintenance, cargo damage and loans like it does in the game.
+</details>
+
+<details>
+<summary><b>Does it work with mods?</b></summary>
+
+It was tested on a profile with Workshop mods (trucks, sounds, graphics, traffic). Economy mods are fine: pay is
+calibrated on what the game actually paid your drivers. Drivers only use routes that appear in your save's market
+and logs, so map mods work through the same data.
+</details>
+
+<details>
+<summary><b>TruckersMP / multiplayer?</b></summary>
+
+Not supported. Use OCS on single-player profiles.
+</details>
+
+<details>
+<summary><b>American Truck Simulator?</b></summary>
+
+Not yet. The save format is the same family, but the game data and rules need to be checked first.
+</details>
+
+<details>
+<summary><b>What happens while I play?</b></summary>
+
+The simulation pauses while ETS2 runs — the drivers work in the game. When you quit, a new offline period starts
+from the save the game wrote.
+</details>
+
+<details>
+<summary><b>How do I uninstall it?</b></summary>
+
+Delete the OCS folder. Its data (database and backups) is in `%LOCALAPPDATA%\OCS`. Your saves stay as they are;
+the `OCS · …` saves can be deleted in the game like any other.
+</details>
+
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```powershell
 dotnet test Ocs.slnx
-./build-release.ps1 -Version 0.2.0-beta -UpdateRepo owner/name   # release\OCS-<version>-win-x64\OCS.exe + zip + sha256
+./build-release.ps1 -Version 0.2.0-beta -UpdateRepo owner/name
 ```
 
-Requires the .NET 10 SDK. `-UpdateRepo` is the GitHub repository the app checks for new releases
-(without it the build does not update itself). `-SignThumbprint` signs `OCS.exe` with a code-signing certificate
-from your certificate store (Windows SDK `signtool`); unsigned builds get a SmartScreen warning on first start. Tests that need real saves look in `samples/local/` (not in the repository) and are
-skipped without it.
+The release script runs the tests and produces `release\OCS-<version>-win-x64\OCS.exe`, the zip and its SHA-256.
+`-UpdateRepo` is the GitHub repository the app checks for new releases (without it the build does not update
+itself); `-SignThumbprint` signs the exe with a code-signing certificate. Tests that need real saves look in
+`samples/local/` (not in the repository) and are skipped without it.
 
 | Project | |
 |---|---|
-| `src/Ocs.Sii` | save format: ScsC, BSII reader with byte offsets, in-place editor, text writer, write guards |
-| `src/Ocs.Core` | schedule model, offline simulation, economy and skills, sync builder, SQLite store |
-| `src/Ocs.Launcher` | the Windows app |
-| `src/Ocs.Cli` | developer tool: inspect saves, run the in-game experiments ([docs/in-game-testing.md](docs/in-game-testing.md)) |
+| `src/Ocs.Sii` | Save format: ScsC, BSII reader with byte offsets, in-place editor, text writer, write guards |
+| `src/Ocs.Core` | Schedules, offline simulation, economy, skills, loans, market, sync builder, SQLite store |
+| `src/Ocs.Launcher` | The Windows app |
+| `src/Ocs.Cli` | Developer tool: inspect saves and run the in-game experiments ([docs/in-game-testing.md](docs/in-game-testing.md)) |
 
-## License and disclaimer
+## Contributing
 
-GPL-2.0, see [LICENSE](LICENSE) — the software comes **without any warranty**. Third-party notices: [NOTICE.md](NOTICE.md).
+Bug reports and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
-OCS is an unofficial fan tool. It is not affiliated with or endorsed by SCS Software.
-Euro Truck Simulator 2 and related names are trademarks of SCS Software. The repository contains no game files;
-names and driver portraits are read at runtime from your own installation. Use at your own risk and keep backups.
+## License
+
+[GPL-2.0](LICENSE). The software comes **without any warranty**. Third-party notices: [NOTICE.md](NOTICE.md).
+
+OCS is an unofficial fan tool. It is not affiliated with or endorsed by SCS Software. Euro Truck Simulator 2 and
+related names are trademarks of SCS Software. The repository contains no game files; names and driver portraits are
+read at runtime from your own installation. Use at your own risk and keep backups.

@@ -45,7 +45,7 @@ sealed class MainForm : Form
     readonly ContextMenuStrip _settingsMenu = new();
     Color _gameDot = Theme.Idle;
 
-    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(240, 58) };
+    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(290, 58) };
     readonly MetricBlock _mBusy = new() { Caption = T("В РАБОТЕ", "WORKING"), Size = new Size(220, 58) };
     readonly MetricBlock _mJobs = new() { Caption = T("РЕЙСОВ ЗАКРЫТО ОФЛАЙН", "JOBS DONE OFFLINE") };
     readonly MetricBlock _mNet = new() { Caption = T("ПРИБЫЛЬ ОФЛАЙН (ОЦЕНКА)", "OFFLINE PROFIT (ESTIMATE)") };
@@ -262,7 +262,7 @@ sealed class MainForm : Form
             g.Columns.Add(c);
         }
         Col("driver", T("Водитель", "Driver"), 150, fill: true);
-        Col("level", T("Ур.", "Lvl"), 46, right: true);
+        Col("level", T("Ур.", "Lvl"), 58, right: true);
         Col("policy", T("Приоритет", "Priority"), 84);
         Col("state", T("Состояние", "State"), 96);
         Col("city", T("Где", "Where"), 100, fill: true);

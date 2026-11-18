@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="OCS logo">
+  <title>OCS</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#E87E24"/>
+  <g fill="#1D2126">
+    <rect x="5" y="9" width="13" height="11" rx="0.6"/>
+    <path d="M19 12h5.2l2.8 3.2V20h-8z"/>
+    <circle cx="9.5" cy="22.5" r="2.5"/>
+    <circle cx="22.5" cy="22.5" r="2.5"/>
+  </g>
+  <rect x="21" y="13.5" width="3.6" height="2.6" rx="0.3" fill="#E87E24"/>
+  <g fill="none" stroke="#E87E24" stroke-width="1.1" stroke-linecap="round">
+    <circle cx="11.5" cy="14.5" r="3.4"/>
+    <path d="M11.5 14.5V12.4M11.5 14.5h1.6"/>
+  </g>
+  <g fill="#E87E24">
+    <circle cx="9.5" cy="22.5" r="0.9"/>
+    <circle cx="22.5" cy="22.5" r="0.9"/>
+  </g>
+</svg>
