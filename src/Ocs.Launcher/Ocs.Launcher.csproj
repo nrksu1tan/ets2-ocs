@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ocs.Core\Ocs.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- No designer is used: properties of custom controls are set from code only. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version Condition="'$(Version)' == ''">0.1.0-beta</Version>
+    <AssemblyTitle>OCS - Offline Company Simulation</AssemblyTitle>
+  </PropertyGroup>
+
+  <!-- GitHub repository the app takes updates from: dotnet publish -p:OcsUpdateRepo=owner/name -->
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepo" Value="$(OcsUpdateRepo)" />
+  </ItemGroup>
+
+</Project>

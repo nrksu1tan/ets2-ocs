@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ocs.Cli/Ocs.Cli.csproj" />
+    <Project Path="src/Ocs.Core/Ocs.Core.csproj" />
+    <Project Path="src/Ocs.Launcher/Ocs.Launcher.csproj" />
+    <Project Path="src/Ocs.Sii/Ocs.Sii.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ocs.Tests/Ocs.Tests.csproj" />
+  </Folder>
+</Solution>

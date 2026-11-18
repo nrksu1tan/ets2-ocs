@@ -1,0 +1,8 @@
+bin/
+obj/
+# Real saves contain personal data and are never committed
+samples/
+out/
+*.user
+dist/
+release/
