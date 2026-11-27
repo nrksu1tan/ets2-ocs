@@ -3,6 +3,16 @@
 All notable changes to OCS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0-beta] — 2026-11-28
+
+### Added
+- Map tab: the company on a schematic map of Europe; trucks move along their job every second and stand still during rest.
+- Forecast tab: jobs, profit, loan payments, balance, XP and level-ups if the game stays closed for 1, 3 or 7 more days.
+- Charts tab: profit per day and per driver, the forecast balance and the daily balance change.
+- Mods tab: the profile's active mods in load order, inactive mods in the `mod` folder, and whether each is made for the installed game version.
+- Notifications when a driver runs out of work and when the forecast balance goes below zero.
+- `ocs mods <profile dir>` in the CLI.
+
 ## [0.1.1-beta] — 2026-11-19
 
 First public beta.

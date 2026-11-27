@@ -95,17 +95,20 @@ public sealed class GameDefs
         return idx >= 0 && idx < adrRank;
     }
 
-    public static string? FindGameDir()
+    public static string? FindGameDir() =>
+        SteamLibraries().Select(l => Path.Combine(l, "steamapps", "common", "Euro Truck Simulator 2"))
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "def.scs")));
+
+    public static IReadOnlyList<string> SteamLibraries()
     {
         var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        if (steam == null) return null;
+        if (steam == null) return [];
         var libs = new List<string> { steam.Replace('/', '\\') };
         var vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
             foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
                 libs.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
-        return libs.Select(l => Path.Combine(l, "steamapps", "common", "Euro Truck Simulator 2"))
-            .FirstOrDefault(d => File.Exists(Path.Combine(d, "def.scs")));
+        return libs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     sealed record CacheFile(List<CargoDef> Cargo, SkillDefs Skills, Dictionary<string, string>? CargoNames, Dictionary<string, string>? CityNames,

@@ -27,6 +27,8 @@ public sealed record LauncherState(
         Period == null || Base == null ? null : Period.StartedUtc.AddMinutes(virtualMinute - Base.GameTime).ToLocalTime();
 }
 
+public sealed record ForecastPoint(int Days, SimResult Sim, long Balance, bool Capped);
+
 public sealed record BackupInfo(string Path, DateTime Created, bool Full, long Size, IReadOnlyList<string> Slots);
 
 public sealed record SyncReport(string Slot, long MoneyBefore, long MoneyAfter, IReadOnlyList<string> Lines, string Backup);
@@ -197,6 +199,25 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         var sim = OfflineSim.Run(snap, market, econ, elapsed, $"{period.Id}:{period.BaseHash}", settings.Policy);
         var advice = Advisor.For(snap, sim, snap.Money + sim.MoneyChange, CurrencyOf(profile), Defs.CityName);
         return new LauncherState(profile, b, period, sim, elapsed, false, warnings, null, snap.Money, advice, compat, syncLoaded);
+    }
+
+    public string GameDocs => _docs;
+
+    public IReadOnlyList<ModInfo> ModsOf(ProfileInfo p) => Mods.Read(SavesOf(p) ?? p.Dir, _docs);
+
+    // what the company does if the game stays closed for more days: the same simulation, run further on;
+    // the offline cap applies as it would to a real sync
+    public IReadOnlyList<ForecastPoint> Forecast(LauncherState st, IReadOnlyList<int> days)
+    {
+        if (st.Base == null || st.Period == null || st.Sim == null || st.GameRunning) return [];
+        var (_, snap, market, econ) = Load(st.Base.GamePath, st.Base.Hash);
+        long cap = settings.MaxOfflineDays * 1440L;
+        return days.Select(d =>
+        {
+            long minutes = st.ElapsedMinutes + d * 1440L;
+            var sim = d == 0 ? st.Sim : OfflineSim.Run(snap, market, econ, Math.Min(minutes, cap), $"{st.Period.Id}:{st.Period.BaseHash}", settings.Policy);
+            return new ForecastPoint(d, sim, st.BaseMoney + sim.MoneyChange, minutes > cap);
+        }).ToList();
     }
 
     public int CalibratedOn(LauncherState st) => st.Base == null ? 0 : Load(st.Base.GamePath, st.Base.Hash).Econ.History.Count;

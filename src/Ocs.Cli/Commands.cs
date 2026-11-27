@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Ocs.Sii;
 
 namespace Ocs.Cli;
@@ -14,6 +14,7 @@ static class Commands
             switch (args[0])
             {
                 case "stats": Stats(args[1]); return 0;
+                case "mods": ModsCmd(args[1]); return 0;
                 case "dump": Dump(args[1], args.Length > 2 ? args[2] : null); return 0;
                 case "drivers": Drivers(args[1]); return 0;
                 case "timeline": Timeline(args[1..]); return 0;
@@ -56,12 +57,22 @@ static class Commands
           ocs timeline <game.sii> <game.sii> ...    driver state across several saves
           ocs profit   <game.sii> <unit id>         profit log of a driver/garage
           ocs unwrap   <file.sii> [out]             decrypt ScsC container
+          ocs mods     <profile dir>                active mods and the game versions they are made for
         Writes (only into a marked local test profile, only while ETS2 is closed):
           ocs make-test-profile <cloud profile dir> [name]   clone a profile into profiles\<hex(name)>
           ocs plan <test profile dir> [--format text|bsii|scsc]   show experiments without writing
           ocs exp  <test profile dir> [--format text|bsii|scsc]   write experiment save slots
           ocs verify <test profile dir> <E0b..E6> [--slot name]   compare the newest game save to the prediction
         """);
+
+    static void ModsCmd(string profileDir)
+    {
+        var docs = Ocs.Sii.SafeIo.GameDocsDir();
+        var version = Ocs.Core.GameCompat.GameVersion(docs);
+        Console.WriteLine($"ETS2 {version ?? "?"}");
+        foreach (var m in Ocs.Core.Mods.Read(profileDir, docs))
+            Console.WriteLine($"{(m.Active ? (m.Order + 1).ToString().PadLeft(3) : "  -")} {m.FitFor(version),-8} {(m.Workshop ? "ws " : "mod")} {m.Name} [{string.Join(", ", m.Compatible)}]");
+    }
 
     static void Stats(string path)
     {

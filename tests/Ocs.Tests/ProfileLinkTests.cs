@@ -68,7 +68,8 @@ public sealed class ProfileLinkTests : IDisposable
         svc.HandBack(copy);
 
         // the player went on in the original; the copy takes that save, keeping its time
-        var played = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
+        // newer than the hand-back above, which is dated now
+        var played = new DateTime(DateTime.UtcNow.AddHours(1).Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
         Directory.CreateDirectory(Path.Combine(orig, "save", "autosave_job"));
         foreach (var f in new[] { "game.sii", "info.sii" })
             File.Copy(Path.Combine(orig, "save", "autosave", f), Path.Combine(orig, "save", "autosave_job", f));
