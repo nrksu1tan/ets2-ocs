@@ -85,10 +85,69 @@ public static class Mods
     public static IReadOnlyList<string> CompatibleVersions(string sii) =>
         Regex.Matches(sii, @"compatible_versions\[\d*\]\s*:\s*""([^""]*)""").Select(m => m.Groups[1].Value).Distinct().ToList();
 
+    // versions.sii lists one package per game version range; the game takes any package that fits,
+    // and a package without compatible_versions fits every version (so the mod is not checked at all)
+    public static IReadOnlyList<string> WorkshopPackageVersions(string versionsSii)
+    {
+        var packages = Regex.Matches(versionsSii, @"package_version_info\s*:\s*[^{]*\{(?<body>[^}]*)\}")
+            .Select(m => m.Groups["body"].Value)
+            .Where(b => !Regex.IsMatch(b, @"informational\s*:\s*true"))
+            .ToList();
+        if (packages.Count == 0 || packages.Any(b => CompatibleVersions(b).Count == 0)) return [];
+        return packages.SelectMany(CompatibleVersions).Distinct().ToList();
+    }
+
+    // The package the game mounts from a mod: for a Workshop item, the one versions.sii names for this game version
+    // (or one without versions); a local mod is its file or folder.
+    public static string? PackagePath(ModInfo m, string? gameVersion)
+    {
+        if (m.Path == null || !m.Workshop || File.Exists(m.Path)) return m.Path;
+        var versions = System.IO.Path.Combine(m.Path, "versions.sii");
+        var names = new List<string>();
+        if (File.Exists(versions))
+        {
+            var packages = Regex.Matches(SafeRead(versions), @"package_version_info\s*:\s*[^{]*\{(?<body>[^}]*)\}")
+                .Select(x => x.Groups["body"].Value)
+                .Where(b => !Regex.IsMatch(b, @"informational\s*:\s*true"))
+                .Select(b => (Name: Regex.Match(b, @"package_name\s*:\s*""([^""]*)""").Groups[1].Value, Versions: CompatibleVersions(b)))
+                .Where(p => p.Name.Length > 0)
+                .ToList();
+            names.AddRange(packages.Where(p => gameVersion != null && p.Versions.Any(v => Matches(v, gameVersion))).Select(p => p.Name));
+            names.AddRange(packages.Where(p => p.Versions.Count == 0).Select(p => p.Name));
+            names.AddRange(packages.Select(p => p.Name).Reverse());
+        }
+        foreach (var n in names.Distinct())
+            foreach (var candidate in new[] { n, n + ".scs", n + ".zip" })
+            {
+                var full = System.IO.Path.Combine(m.Path, candidate);
+                if (File.Exists(full) || Directory.Exists(full)) return full;
+            }
+        if (File.Exists(System.IO.Path.Combine(m.Path, "manifest.sii"))) return m.Path;
+        return Directory.EnumerateFiles(m.Path).FirstOrDefault(f => f.EndsWith(".scs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // def/economy_data.sii as the game sees it with these mods: the highest-priority active mod that has one wins
+    // (the last entry of active_mods is the top of the in-game list). Null when no mod replaces it.
+    public static string? EconomyData(IReadOnlyList<ModInfo> mods, string? gameVersion)
+    {
+        foreach (var m in mods.Where(m => m.Active).OrderByDescending(m => m.Order))
+        {
+            var path = PackagePath(m, gameVersion);
+            if (path == null) continue;
+            try
+            {
+                using var a = ModArchive.Open(path);
+                if (a.Text("def/economy_data.sii") is { } text) return text;
+            }
+            catch (Exception) { /* a broken or locked mod must not break the app; the game would skip it too */ }
+        }
+        return null;
+    }
+
     static IReadOnlyList<string> WorkshopVersions(string dir)
     {
         var versions = System.IO.Path.Combine(dir, "versions.sii");
-        if (File.Exists(versions)) return CompatibleVersions(SafeRead(versions));
+        if (File.Exists(versions)) return WorkshopPackageVersions(SafeRead(versions));
         var manifest = Directory.EnumerateFiles(dir, "manifest.sii", SearchOption.AllDirectories).FirstOrDefault();
         return manifest == null ? [] : CompatibleVersions(SafeRead(manifest));
     }

@@ -82,6 +82,66 @@ public class MapModsTests
     }
 
     [Fact]
+    public void A_workshop_package_without_versions_fits_every_game_version()
+    {
+        var sii = "SiiNunit\n{\npackage_version_info : .old {\n package_name: \"old\"\n compatible_versions[]: \"1.39.*\"\n}\n" +
+                  "package_version_info : .new {\n package_name: \"smp3_3_140\"\n}\n" +
+                  "package_version_info : .info {\n package_name: \"informational\"\n informational: true\n}\n}\n";
+        Assert.Empty(Mods.WorkshopPackageVersions(sii));
+
+        var both = "package_version_info : .a {\n compatible_versions[]: \"1.48.*\"\n}\npackage_version_info : .b {\n compatible_versions[]: \"1.62.*\"\n}\n";
+        Assert.Equal(["1.48.*", "1.62.*"], Mods.WorkshopPackageVersions(both));
+    }
+
+    static string Eco(params string[] codes) => "SiiNunit\n{\neconomy_data : economy.data.storage {\n" +
+        string.Concat(codes.Select(c => $" currency_code[]: \"{c}\"\n currency_ratio[]: 2\n currency_sign1[]: \"\"\n currency_sign2[]: \"\"\n currency_sign3[]: \" {c}\"\n")) + "}\n}\n";
+
+    [Fact]
+    public void Currencies_come_from_the_highest_priority_mod_that_replaces_economy_data()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ocs-eco-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var profile = Directory.CreateDirectory(Path.Combine(root, "profile")).FullName;
+            var docs = Directory.CreateDirectory(Path.Combine(root, "docs")).FullName;
+            var modDir = Directory.CreateDirectory(Path.Combine(docs, "mod")).FullName;
+            var lib = Path.Combine(root, "lib");
+            var ws = Directory.CreateDirectory(Path.Combine(lib, "steamapps", "workshop", "content", "227300", "713338424")).FullName;
+
+            // Workshop item with an old package and one for 1.62: only the 1.62 one counts
+            File.WriteAllText(Path.Combine(ws, "versions.sii"),
+                "package_version_info : .old {\n package_name: \"old\"\n compatible_versions[]: \"1.48.*\"\n}\n" +
+                "package_version_info : .new {\n package_name: \"new\"\n compatible_versions[]: \"1.62.*\"\n}\n");
+            Directory.CreateDirectory(Path.Combine(ws, "old", "def"));
+            File.WriteAllText(Path.Combine(ws, "old", "def", "economy_data.sii"), Eco("OLD"));
+            Directory.CreateDirectory(Path.Combine(ws, "new", "def"));
+            File.WriteAllText(Path.Combine(ws, "new", "def", "economy_data.sii"), Eco("EUR", "KZT"));
+
+            // a lower-priority local zip mod with its own list
+            using (var z = System.IO.Compression.ZipFile.Open(Path.Combine(modDir, "map.scs"), System.IO.Compression.ZipArchiveMode.Create))
+            using (var w = new StreamWriter(z.CreateEntry("def/economy_data.sii").Open()))
+                w.Write(Eco("EUR", "RUB"));
+
+            void Activate(params string[] packages) => File.WriteAllText(Path.Combine(profile, "profile.sii"),
+                "SiiNunit\n{\nuser_profile : x {\n active_mods: " + packages.Length + "\n" +
+                string.Concat(packages.Select((p, i) => $" active_mods[{i}]: \"{p}|{p}\"\n")) + "}\n}\n");
+
+            // index 0 = bottom of the in-game list
+            Activate("map", "mod_workshop_package.000000002A84AE38");
+            var mods = Mods.Read(profile, docs, [lib]);
+            Assert.EndsWith(Path.Combine("713338424", "new"), Mods.PackagePath(mods[1], "1.62.3.3"));
+            Assert.Equal(["EUR", "KZT"], Currency.Parse(Mods.EconomyData(mods, "1.62.3.3")!).Select(c => c.Code));
+
+            Activate("mod_workshop_package.000000002A84AE38", "map");
+            Assert.Equal(["EUR", "RUB"], Currency.Parse(Mods.EconomyData(Mods.Read(profile, docs, [lib]), "1.62.3.3")!).Select(c => c.Code));
+
+            Activate("unrelated");
+            Assert.Null(Mods.EconomyData(Mods.Read(profile, docs, [lib]), "1.62.3.3"));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Every_base_game_city_has_coordinates()
     {
         string[] baseGame = ["aberdeen", "amsterdam", "bern", "berlin", "sheffield", "salzburg", "prague", "wien", "verona", "groningen",

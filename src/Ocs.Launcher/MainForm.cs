@@ -35,9 +35,9 @@ sealed class MainForm : Form
     public string? StartEdit { get; init; }
 
     readonly ProfileCombo _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, Font = Theme.Base, Margin = new Padding(10, 3, 0, 0) };
-    readonly LinkLabel _link = new() { AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.AccentSoft, ActiveLinkColor = Theme.Accent, Visible = false };
+    readonly LinkLabel _link = new() { AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.Accent, ActiveLinkColor = Theme.AccentHover, Visible = false };
     ProfileInfo? _original, _copy;
-    readonly LinkLabel _connect = new() { Text = T("Подключить профиль", "Connect profile"), AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.AccentSoft, ActiveLinkColor = Theme.Accent };
+    readonly LinkLabel _connect = new() { Text = T("Подключить профиль", "Connect profile"), AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent };
     readonly Label _gameStatus = new() { AutoSize = false, Dock = DockStyle.Fill, AutoEllipsis = true, Font = Theme.Base, ForeColor = Theme.HeaderMuted, BackColor = Theme.Header, Padding = new Padding(30, 7, 8, 0) };
     readonly Button _play = Ui.Primary(T("Синхронизировать и запустить ETS2", "Sync and start ETS2"));
     readonly Button _syncOnly = Ui.Ghost(T("Только синхронизировать", "Sync only"));
@@ -45,17 +45,17 @@ sealed class MainForm : Form
     readonly ContextMenuStrip _settingsMenu = new();
     Color _gameDot = Theme.Idle;
 
-    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(290, 58) };
-    readonly MetricBlock _mBusy = new() { Caption = T("В РАБОТЕ", "WORKING"), Size = new Size(220, 58) };
+    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(290, 66) };
+    readonly MetricBlock _mBusy = new() { Caption = T("В РАБОТЕ", "WORKING"), Size = new Size(220, 66) };
     readonly MetricBlock _mJobs = new() { Caption = T("РЕЙСОВ ЗАКРЫТО ОФЛАЙН", "JOBS DONE OFFLINE") };
     readonly MetricBlock _mNet = new() { Caption = T("ПРИБЫЛЬ ОФЛАЙН (ОЦЕНКА)", "OFFLINE PROFIT (ESTIMATE)") };
-    readonly MetricBlock _mBalance = new() { Caption = T("БАЛАНС ПОСЛЕ СИНХРОНИЗАЦИИ", "BALANCE AFTER SYNC"), Size = new Size(420, 58) };
+    readonly MetricBlock _mBalance = new() { Caption = T("БАЛАНС ПОСЛЕ СИНХРОНИЗАЦИИ", "BALANCE AFTER SYNC"), Size = new Size(420, 66) };
     readonly Panel _alert = new() { Dock = DockStyle.Top, Height = 28, BackColor = Theme.WarnBack, Visible = false, Padding = new Padding(16, 6, 16, 0) };
     readonly Label _alertText = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn, Font = Theme.Base, AutoEllipsis = true };
 
     readonly DataGridView _grid = new();
     readonly DriverCard _card = new() { Dock = DockStyle.Fill };
-    readonly TabControl _tabs = new() { Dock = DockStyle.Fill, Font = Theme.Base, Padding = new Point(12, 4) };
+    readonly FlatTabs _tabs = new() { Dock = DockStyle.Fill, Font = Theme.Base };
     readonly TabPage _warnPage = new() { BackColor = Theme.Window };
     readonly TabPage _planPage = new() { BackColor = Theme.Window };
     readonly ListView _jobs = List();
@@ -79,7 +79,7 @@ sealed class MainForm : Form
     IReadOnlyList<ModInfo> _modList = [];
     (string Dir, DateTime At) _modsRead;
     readonly HashSet<string> _notifiedIdle = [];
-    readonly TextBox _plan = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9f), BackColor = Theme.Window };
+    readonly TextBox _plan = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = Theme.Mono, BackColor = Theme.Window, ForeColor = Theme.Text };
     readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted };
     readonly Dictionary<string, DriverView> _views = [];
 
@@ -111,6 +111,7 @@ sealed class MainForm : Form
         MinimumSize = new Size(1000, 600);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = AppIcon.Create(32);
+        ToolStripManager.Renderer = new DarkRenderer();
         SetTrayIcon(Theme.Idle);
 
         BuildGrid();
@@ -125,12 +126,13 @@ sealed class MainForm : Form
         var body = _body = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2, SplitterWidth = 1, BackColor = Theme.Border };
         body.Panel1.Controls.Add(top);
         body.Panel2.Controls.Add(_tabs);
+        body.Panel2.Controls.Add(new TabStrip(_tabs));
         body.Panel1.BackColor = body.Panel2.BackColor = Theme.Window;
         var host = new Panel { Dock = DockStyle.Fill };
         host.Controls.Add(_overlay);
         host.Controls.Add(body);
 
-        var strip = new StatusStrip { BackColor = Theme.Panel, SizingGrip = true };
+        var strip = new StatusStrip { BackColor = Theme.Header, SizingGrip = false };
         strip.Items.Add(_status);
 
         _alert.Controls.Add(_alertText);
@@ -166,16 +168,19 @@ sealed class MainForm : Form
                 CheckUpdates(manual: false);
         };
         FormClosing += OnClosing;
+        Theme.Apply(this);
         BuildTray();
     }
 
     Control BuildHeader()
     {
-        var header = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Theme.Header, Padding = new Padding(16, 13, 16, 0) };
+        var header = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = Theme.Header, Padding = new Padding(16, 14, 16, 2) };
+        header.Paint += (_, e) => { using var a = new SolidBrush(Theme.Accent); e.Graphics.FillRectangle(a, 0, header.Height - 2, header.Width, 2); };
+        header.Resize += (_, _) => header.Invalidate();
         var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Header, Margin = new Padding(0) };
         var logo = new PictureBox { Image = AppIcon.Draw(24), Size = new Size(24, 24), Margin = new Padding(0, 2, 8, 0) };
-        var title = new Label { Text = "OCS", Font = Theme.Title, AutoSize = true, Margin = new Padding(0, 4, 0, 0), ForeColor = Theme.HeaderText };
-        var subtitle = new Label { Text = T("офлайн-компания ETS2", "ETS2 offline company"), AutoSize = true, ForeColor = Theme.HeaderMuted, Margin = new Padding(4, 7, 8, 0) };
+        var title = new Label { Text = "OCS", Font = Theme.Big, AutoSize = true, Margin = new Padding(0, -2, 0, 0), ForeColor = Theme.HeaderText };
+        var subtitle = new Label { Text = T("ОФЛАЙН-КОМПАНИЯ", "OFFLINE COMPANY"), Font = Theme.Caps, AutoSize = true, ForeColor = Theme.HeaderMuted, Margin = new Padding(6, 9, 12, 0) };
         _gameStatus.Paint += (_, e) => Ui.Dot(e.Graphics, _gameDot, 16, 11);
         left.Controls.AddRange([logo, title, subtitle, _profile, _connect, _link]);
 
@@ -202,7 +207,7 @@ sealed class MainForm : Form
 
     Control BuildMetrics()
     {
-        var strip = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 60, BackColor = Theme.Panel, WrapContents = false, Padding = new Padding(4, 1, 0, 0) };
+        var strip = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 68, BackColor = Theme.Panel, WrapContents = false, Padding = new Padding(4, 1, 0, 0) };
         strip.Paint += (_, e) => { using var p = new Pen(Theme.Border); e.Graphics.DrawLine(p, 0, strip.Height - 1, strip.Width, strip.Height - 1); };
         strip.Controls.AddRange([_mOffline, _mBusy, _mJobs, _mNet, _mBalance]);
         return strip;
@@ -210,7 +215,8 @@ sealed class MainForm : Form
 
     void BuildOverlay()
     {
-        var box = new Panel { Size = new Size(320, 90), BackColor = Theme.Window };
+        var box = new Panel { Size = new Size(320, 90), BackColor = Theme.Panel };
+        box.Paint += (_, e) => { using var pen = new Pen(Theme.Border); e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1); };
         _overlayBar.Location = new Point(30, 52);
         _overlayText.Dock = DockStyle.None;
         _overlayText.Location = new Point(0, 10);
@@ -249,19 +255,19 @@ sealed class MainForm : Form
         g.BackgroundColor = Theme.Window;
         g.BorderStyle = BorderStyle.None;
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        g.GridColor = Color.FromArgb(236, 236, 232);
+        g.GridColor = Theme.Grid;
         g.EnableHeadersVisualStyles = false;
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         g.ColumnHeadersHeight = 32;
         g.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Theme.Window, ForeColor = Theme.Muted, Font = Theme.Small, Padding = new Padding(6, 0, 6, 0),
-            SelectionBackColor = Theme.Window, SelectionForeColor = Theme.Muted,
+            BackColor = Theme.Panel, ForeColor = Theme.Muted, Font = Theme.Caps, Padding = new Padding(8, 0, 6, 0),
+            SelectionBackColor = Theme.Panel, SelectionForeColor = Theme.Muted,
         };
         g.DefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Theme.Window, ForeColor = Theme.Text, Font = Theme.Base, Padding = new Padding(6, 0, 6, 0),
+            BackColor = Theme.Window, ForeColor = Theme.Text, Font = Theme.Base, Padding = new Padding(8, 0, 6, 0),
             SelectionBackColor = Theme.Selection, SelectionForeColor = Theme.Text,
         };
         g.AlternatingRowsDefaultCellStyle.BackColor = Theme.RowAlt;
@@ -279,7 +285,8 @@ sealed class MainForm : Form
             if (right) { c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; }
             g.Columns.Add(c);
         }
-        Col("driver", T("Водитель", "Driver"), 150, fill: true);
+        Col("driver", T("Водитель", "Driver"), 200, fill: true);
+        g.Columns["driver"]!.MinimumWidth = 175;
         Col("level", T("Ур.", "Lvl"), 58, right: true);
         Col("policy", T("Приоритет", "Priority"), 84);
         Col("state", T("Состояние", "State"), 96);
@@ -305,6 +312,7 @@ sealed class MainForm : Form
         var ink = row.DefaultCellStyle.ForeColor.IsEmpty ? Theme.Text : row.DefaultCellStyle.ForeColor;
         if (col == "driver")
         {
+            if (row.Selected) using (var a = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(a, e.CellBounds.X, e.CellBounds.Y, 3, e.CellBounds.Height);
             var id = row.Tag as string ?? "";
             Portraits.DrawRound(e.Graphics, Portraits.For(AvatarOf(id)), new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 4, 26, 26), "");
             var r = new Rectangle(e.CellBounds.X + 40, e.CellBounds.Y, e.CellBounds.Width - 44, e.CellBounds.Height);
@@ -369,7 +377,7 @@ sealed class MainForm : Form
         fsplit.Panel1.Controls.Add(_forecast);
         fsplit.Panel2.Controls.Add(_forecastDrivers);
         fsplit.Panel1.BackColor = fsplit.Panel2.BackColor = Theme.Window;
-        fsplit.HandleCreated += (_, _) => { try { fsplit.SplitterDistance = 112; } catch (InvalidOperationException) { } };
+        fsplit.HandleCreated += (_, _) => { try { fsplit.SplitterDistance = 172; } catch (InvalidOperationException) { } };
         forecast.Controls.Add(fsplit);
         forecast.Controls.Add(_forecastNote);
 
@@ -676,8 +684,8 @@ sealed class MainForm : Form
                             $"{DriverName(d.Driver.Id)} has no work in {City(d.CityAtEnd)}" + (d.NoJobs ? " — no suitable jobs" : "")));
         }
         foreach (var a in st.Advices)
-            if (_notifiedAdvice.Add(a.Text) && !fresh) lines.Add("⚠ " + Advice(a));
-        if (NegativeIn() is { } neg && _notifiedAdvice.Add($"forecast-negative:{st.Period.Id}")) lines.Add("⚠ " + NegativeText(neg));
+            if (_notifiedAdvice.Add(a.Text) && !fresh) lines.Add(Advice(a));
+        if (NegativeIn() is { } neg && _notifiedAdvice.Add($"forecast-negative:{st.Period.Id}")) lines.Add(NegativeText(neg));
         _notifiedPeriod = st.Period.Id;
         if (lines.Count > 0 && Notifications && !Visible)
             _tray.ShowBalloonTip(5000, T("Компания работает", "The company is working"),
@@ -842,7 +850,7 @@ sealed class MainForm : Form
         _original = st?.Profile is { Connected: true } cp ? _svc.OriginalOf(cp) : null;
         _copy = st?.Profile is { Connected: false } op ? _svc.CopyOf(op) : null;
         _link.Visible = _original != null;
-        _link.Text = _original != null ? $"⇄ {_original.Name}" : "";
+        _link.Text = _original != null ? T($"Оригинал: {_original.Name}", $"Original: {_original.Name}") : "";
         _connect.Visible = st?.Profile is { Connected: false };
         _connect.Text = _copy != null ? T($"Открыть «{_copy.Name}»", $"Open \"{_copy.Name}\"")
             : st?.Profile.Cloud == true ? T($"Создать «{ProfileSync.Prefix}{st.Profile.Name}»", $"Create \"{ProfileSync.Prefix}{st.Profile.Name}\"")
@@ -853,7 +861,7 @@ sealed class MainForm : Form
             $"   ·   {_svc.Defs.Source}   ·   {T("валюта", "currency")} {_cur.Code}" +
             (st?.LastSyncLoaded switch
             {
-                true => T("   ·   прошлая синхронизация загружена в игре ✓", "   ·   last sync was loaded in the game ✓"),
+                true => T("   ·   прошлая синхронизация загружена в игре", "   ·   last sync was loaded in the game"),
                 false => T("   ·   прошлую синхронизацию в игре не загружали", "   ·   the last sync was not loaded in the game"),
                 _ => "",
             });
@@ -868,12 +876,12 @@ sealed class MainForm : Form
 
         var alerts = new[] { st.Blocker }.Concat(st.Warnings).Where(s => !string.IsNullOrEmpty(s)).ToList();
         if (st.Advices.Count > 0)
-            alerts.Add(T($"⚠ {st.Advices.Count} предупр.: {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — остальные на вкладке «Предупреждения»" : "")}",
-                         $"⚠ {st.Advices.Count} warning(s): {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — see the Warnings tab" : "")}"));
+            alerts.Add(T($"{st.Advices.Count} предупр.: {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — остальные на вкладке «Предупреждения»" : "")}",
+                         $"{st.Advices.Count} warning(s): {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — see the Warnings tab" : "")}"));
         if (NegativeIn() is { } neg)
         {
             var text = NegativeText(neg);
-            alerts.Add("⚠ " + text);
+            alerts.Add(text);
             _warnings.Items.Add(new ListViewItem(text) { ForeColor = Theme.Warn });
         }
         ShowAlert(string.Join("   ·   ", alerts));
@@ -1279,10 +1287,10 @@ sealed class MainForm : Form
         if (MessageBox.Show(this, T(
                 $"Создать локальную копию «{ProfileSync.Prefix}{p.Name}» и работать с ней?\n\n" +
                 $"«{p.Name}» остаётся как есть, программа его не меняет. Офлайн-прогресс копится в «{ProfileSync.Prefix}{p.Name}»; " +
-                $"в любой момент его можно вернуть в «{p.Name}» (кнопка «⇄ {p.Name}»), чтобы играть дальше без программы.",
+                $"в любой момент его можно вернуть в «{p.Name}» (ссылка «Оригинал: {p.Name}»), чтобы играть дальше без программы.",
                 $"Create a local copy \"{ProfileSync.Prefix}{p.Name}\" and work with it?\n\n" +
                 $"\"{p.Name}\" stays as it is; the app does not change it. Offline progress builds up in \"{ProfileSync.Prefix}{p.Name}\", " +
-                $"and you can move it back to \"{p.Name}\" at any time (the \"⇄ {p.Name}\" link) to keep playing without the app."),
+                $"and you can move it back to \"{p.Name}\" at any time (the \"Original: {p.Name}\" link) to keep playing without the app."),
                 T("Копия профиля", "Profile copy"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (_busy) return;
         _busy = true;

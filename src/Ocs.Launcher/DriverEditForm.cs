@@ -1,4 +1,4 @@
-using static Ocs.Core.Loc;
+﻿using static Ocs.Core.Loc;
 
 namespace Ocs.Launcher;
 
@@ -8,7 +8,7 @@ sealed class DriverEditForm : Form
     public int? Avatar { get; private set; }
 
     readonly int _gameAvatar;
-    readonly TextBox _name = new() { Width = 260, Font = new Font("Segoe UI", 10f) };
+    readonly TextBox _name = new() { Width = 260, Font = Theme.Base };
     readonly PictureBox _preview = new() { Size = new Size(96, 96), SizeMode = PictureBoxSizeMode.Zoom };
     readonly FlowLayoutPanel _gallery = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Panel, Padding = new Padding(6) };
     readonly Label _loading = new() { AutoSize = true, ForeColor = Theme.Muted, Text = T("Загружаю фото из игры…", "Loading photos from the game…") };
@@ -63,6 +63,7 @@ sealed class DriverEditForm : Form
         Controls.Add(caption);
         Controls.Add(top);
         Controls.Add(footer);
+        Theme.Apply(this);
         AcceptButton = ok;
         CancelButton = cancel;
 

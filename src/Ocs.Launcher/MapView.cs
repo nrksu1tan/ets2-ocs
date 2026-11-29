@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using Ocs.Core;
 using static Ocs.Core.Loc;
 
@@ -32,7 +32,7 @@ sealed class MapView : Control
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Color.FromArgb(244, 247, 250);
+        BackColor = Theme.MapBack;
         _timer.Tick += (_, _) => { if (Visible && _trucks.Count > 0 && VirtualNow() != null) Invalidate(); };
         _timer.Start();
     }
@@ -81,7 +81,7 @@ sealed class MapView : Control
         _project = p => new PointF(ox + (float)((p.Lon - minLon) * kx * scale), oy + (float)((maxLat - p.Lat) * scale));
 
         // lat/lon grid every 5 degrees
-        using (var grid = new Pen(Color.FromArgb(228, 233, 239)))
+        using (var grid = new Pen(Theme.Grid))
         {
             for (int lat = (int)Math.Floor(minLat / 5) * 5; lat <= maxLat + 5; lat += 5)
             {
@@ -96,7 +96,7 @@ sealed class MapView : Control
         }
 
         var named = new HashSet<string>(_trucks.SelectMany(t => new[] { t.City, t.Garage, t.To }).OfType<string>());
-        using (var cityBrush = new SolidBrush(Color.FromArgb(178, 186, 196)))
+        using (var cityBrush = new SolidBrush(Theme.CityDot))
             foreach (var c in tokens)
             {
                 var p = _project(CityCoords.All[c]);
@@ -144,7 +144,7 @@ sealed class MapView : Control
                 float r = hot ? 7 : 5.5f;
                 using var fill = new SolidBrush(t.Color);
                 g.FillEllipse(fill, at.X - r, at.Y - r, 2 * r, 2 * r);
-                using var ring = new Pen(Color.White, 2f);
+                using var ring = new Pen(Theme.MapBack, 2f);
                 g.DrawEllipse(ring, at.X - r, at.Y - r, 2 * r, 2 * r);
                 if (hot) { using var sel = new Pen(Theme.Accent, 2f); g.DrawEllipse(sel, at.X - r - 3, at.Y - r - 3, 2 * r + 6, 2 * r + 6); }
             }

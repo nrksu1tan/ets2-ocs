@@ -57,7 +57,34 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
     public GameDefs Defs => _defs ??= GameDefs.Load();
 
     // a Steam Cloud profile keeps config.cfg next to its saves in Steam's folder
-    public Currency CurrencyOf(ProfileInfo p) => Defs.CurrencyAt(ProfileSettings.Read(SavesOf(p) ?? p.Dir).CurrencyIndex);
+    // g_currency is an index into the currency list of economy_data.sii, and a map mod can replace that file with a
+    // longer list (ProMods The Great Steppe does): the index then has to be read against the mod's list
+    public Currency CurrencyOf(ProfileInfo p)
+    {
+        var dir = SavesOf(p) ?? p.Dir;
+        var list = CurrenciesOf(dir);
+        int i = ProfileSettings.Read(dir).CurrencyIndex;
+        return i >= 0 && i < list.Count ? list[i] : Currency.Euro;
+    }
+
+    (string Key, IReadOnlyList<Currency> List)? _currencies;
+
+    IReadOnlyList<Currency> CurrenciesOf(string profileDir)
+    {
+        var sii = Path.Combine(profileDir, "profile.sii");
+        // the game rewrites profile.sii whenever the active mods change
+        var key = profileDir + "|" + (File.Exists(sii) ? File.GetLastWriteTimeUtc(sii).Ticks : 0);
+        if (_currencies is { } c && c.Key == key) return c.List;
+        IReadOnlyList<Currency> list = Defs.Currencies;
+        try
+        {
+            if (Mods.EconomyData(Mods.Read(profileDir, _docs), GameCompat.GameVersion(_docs)) is { } eco && Currency.Parse(eco) is { Count: > 0 } fromMod)
+                list = fromMod;
+        }
+        catch (IOException) { }
+        _currencies = (key, list);
+        return list;
+    }
 
     public void UseLanguageOf(ProfileInfo p)
     {

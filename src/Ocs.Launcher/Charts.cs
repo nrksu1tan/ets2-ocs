@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using static Ocs.Core.Loc;
 
 namespace Ocs.Launcher;
@@ -23,7 +23,7 @@ static class ChartAxis
 
     public static void NoData(Graphics g, string title, string text)
     {
-        TextRenderer.DrawText(g, title, Theme.Bold, new Point(12, 8), Theme.Text);
+        TextRenderer.DrawText(g, title.ToUpperInvariant(), Theme.Caps, new Point(12, 10), Theme.Muted);
         TextRenderer.DrawText(g, text, Theme.Base, new Point(12, 36), Theme.Muted);
     }
 }
@@ -48,14 +48,14 @@ sealed class LineChart : Control
         var g = e.Graphics;
         _pts.Clear();
         if (_data.Count < 2) { ChartAxis.NoData(g, Title, Empty); return; }
-        TextRenderer.DrawText(g, Title, Theme.Bold, new Point(12, 8), Theme.Text);
+        TextRenderer.DrawText(g, Title.ToUpperInvariant(), Theme.Caps, new Point(12, 10), Theme.Muted);
         var (bottom, top, step) = ChartAxis.Range(Math.Min(0, _data.Min(d => d.Value)), Math.Max(0, _data.Max(d => d.Value)));
         int labelW = Enumerable.Range(0, 6).Select(i => TextRenderer.MeasureText(Format((long)(bottom + i * step)), Theme.Small).Width).Max() + 16;
         var plot = new Rectangle(labelW, 36, Width - labelW - 18, Height - 36 - 26);
         if (plot.Width < 20 || plot.Height < 20) return;
         float Y(double v) => plot.Bottom - (float)((v - bottom) / (top - bottom) * plot.Height);
 
-        using var grid = new Pen(Color.FromArgb(238, 240, 243));
+        using var grid = new Pen(Theme.Grid);
         using var axis = new Pen(Theme.Border);
         for (double t = bottom; t <= top + step / 2; t += step)
         {
@@ -122,7 +122,7 @@ sealed class HBarChart : Control
     {
         var g = e.Graphics;
         if (_data.Count == 0) { ChartAxis.NoData(g, Title, Empty); return; }
-        TextRenderer.DrawText(g, Title, Theme.Bold, new Point(12, 8), Theme.Text);
+        TextRenderer.DrawText(g, Title.ToUpperInvariant(), Theme.Caps, new Point(12, 10), Theme.Muted);
         int labelW = _data.Max(d => TextRenderer.MeasureText(d.Label, Theme.Base).Width) + 20;
         int valueW = _data.Max(d => TextRenderer.MeasureText(Format(d.Value), Theme.Small).Width) + 12;
         var plot = new Rectangle(labelW, 36, Width - labelW - valueW - 12, Height - 36 - 10);
@@ -141,8 +141,7 @@ sealed class HBarChart : Control
             float x1 = X(value);
             var r = new RectangleF(Math.Min(zero, x1), y + rowH * 0.2f, Math.Max(2, Math.Abs(x1 - zero)), rowH * 0.6f);
             using var b = new SolidBrush(value >= 0 ? Theme.Accent : Theme.Warn);
-            using var path = AppIcon.Rounded(r, Math.Min(3, r.Height / 2));
-            g.FillPath(b, path);
+            g.FillRectangle(b, r);
             TextRenderer.DrawText(g, Format(value), Theme.Small, new Point((int)Math.Max(zero, x1) + 6, (int)(y + rowH / 2 - 7)), Theme.Muted);
         }
         using var axis = new Pen(Theme.Border);

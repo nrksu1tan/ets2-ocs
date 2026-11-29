@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Ocs.Core;
 using static Ocs.Core.Loc;
 
@@ -63,6 +63,7 @@ sealed class BackupsForm : Form
         body.Controls.Add(note);
         body.Controls.Add(buttons);
         Controls.Add(body);
+        Theme.Apply(this);
         Load += (_, _) => Fill();
     }
 

@@ -3,6 +3,22 @@
 All notable changes to OCS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0-beta] — 2026-11-30
+
+### Changed
+- New look in the spirit of the game's menus: dark graphite, amber accent, square corners, condensed Bahnschrift
+  capitals for captions, tabs and column headers.
+- Dark title bars, scroll bars, menus, tray menu and lists in every window; the profile list and the tab strip are drawn
+  by the app.
+
+### Fixed
+- Currency: when a map mod replaces `economy_data.sii` (ProMods The Great Steppe does), the game's currency setting is
+  read against the mod's currency list, so balances are no longer shown in the wrong currency.
+- Mods tab: a Workshop mod with a package for every game version is no longer marked as made for another version.
+
+### Added
+- `ocs modinfo <mod>` in the CLI: a mod's manifest, description and contents.
+
 ## [0.2.0-beta] — 2026-11-28
 
 ### Added

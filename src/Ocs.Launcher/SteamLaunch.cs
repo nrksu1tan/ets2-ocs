@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Ocs.Core;
 using static Ocs.Core.Loc;
 
@@ -79,7 +79,7 @@ sealed class SplashForm : Form
         Size = new Size(420, 96);
         Controls.Add(new Label
         {
-            Text = "OCS", ForeColor = Theme.Accent, Font = Theme.Title,
+            Text = "OCS", ForeColor = Theme.Accent, Font = Theme.Big,
             AutoSize = true, Location = new Point(20, 18),
         });
         Controls.Add(new Label
@@ -121,5 +121,6 @@ sealed class SteamOptionForm : Form
         close.Click += (_, _) => Close();
         CancelButton = close;
         Controls.AddRange([text, box, copy, close]);
+        Theme.Apply(this);
     }
 }

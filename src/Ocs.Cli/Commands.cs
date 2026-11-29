@@ -15,6 +15,7 @@ static class Commands
             {
                 case "stats": Stats(args[1]); return 0;
                 case "mods": ModsCmd(args[1]); return 0;
+                case "modinfo": ModInfoCmd(args[1], args.Contains("--files")); return 0;
                 case "dump": Dump(args[1], args.Length > 2 ? args[2] : null); return 0;
                 case "drivers": Drivers(args[1]); return 0;
                 case "timeline": Timeline(args[1..]); return 0;
@@ -58,6 +59,7 @@ static class Commands
           ocs profit   <game.sii> <unit id>         profit log of a driver/garage
           ocs unwrap   <file.sii> [out]             decrypt ScsC container
           ocs mods     <profile dir>                active mods and the game versions they are made for
+          ocs modinfo  <mod.scs|folder> [--files]   a mod's manifest, description and contents
         Writes (only into a marked local test profile, only while ETS2 is closed):
           ocs make-test-profile <cloud profile dir> [name]   clone a profile into profiles\<hex(name)>
           ocs plan <test profile dir> [--format text|bsii|scsc]   show experiments without writing
@@ -72,6 +74,21 @@ static class Commands
         Console.WriteLine($"ETS2 {version ?? "?"}");
         foreach (var m in Ocs.Core.Mods.Read(profileDir, docs))
             Console.WriteLine($"{(m.Active ? (m.Order + 1).ToString().PadLeft(3) : "  -")} {m.FitFor(version),-8} {(m.Workshop ? "ws " : "mod")} {m.Name} [{string.Join(", ", m.Compatible)}]");
+    }
+
+    static void ModInfoCmd(string path, bool files)
+    {
+        using var a = Ocs.Core.ModArchive.Open(path);
+        var all = a.Files();
+        Console.WriteLine($"{a.Kind}, {all.Count} files");
+        Console.WriteLine(a.Text("manifest.sii") ?? "(no manifest.sii)");
+        var desc = System.Text.RegularExpressions.Regex.Match(a.Text("manifest.sii") ?? "", @"description_file:\s*""([^""]+)""");
+        foreach (var d in all.Where(f => !f.Contains('/') && (f.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || (desc.Success && f == desc.Groups[1].Value))).Distinct())
+            Console.WriteLine($"--- {d}\n{a.Text(d)}");
+        Console.WriteLine("--- top folders");
+        foreach (var g in all.GroupBy(f => string.Join('/', f.Split('/').Take(2))).OrderByDescending(g => g.Count()).Take(25))
+            Console.WriteLine($"{g.Count(),7}  {g.Key}");
+        if (files) foreach (var f in all.Order()) Console.WriteLine(f);
     }
 
     static void Stats(string path)
