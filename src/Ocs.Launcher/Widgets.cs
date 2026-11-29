@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using Ocs.Core;
 using static Ocs.Core.Loc;
 
@@ -6,45 +6,62 @@ namespace Ocs.Launcher;
 
 static class Ui
 {
+    // the one action that matters on a screen: amber, dark capitals
     public static Button Primary(string text)
     {
         var b = new Button
         {
-            Text = text, FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Theme.Header,
-            Font = Theme.Bold, AutoSize = true, Padding = new Padding(10, 3, 10, 3), Cursor = Cursors.Hand,
-            Margin = new Padding(6, 0, 0, 0),
+            Text = text.ToUpperInvariant(), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Theme.AccentText,
+            Font = Theme.CapsLarge, AutoSize = true, Padding = new Padding(14, 5, 14, 5), Cursor = Cursors.Hand,
+            Margin = new Padding(6, 0, 0, 0), UseMnemonic = false,
         };
         b.FlatAppearance.BorderSize = 0;
         b.FlatAppearance.MouseOverBackColor = Theme.AccentHover;
-        b.EnabledChanged += (_, _) => b.BackColor = b.Enabled ? Theme.Accent : Theme.AccentSoft;
+        b.FlatAppearance.MouseDownBackColor = Theme.AccentHover;
+        b.EnabledChanged += (_, _) =>
+        {
+            b.BackColor = b.Enabled ? Theme.Accent : Theme.Track;
+            b.ForeColor = b.Enabled ? Theme.AccentText : Theme.Muted;
+        };
         return b;
     }
 
+    // on the dark header bar
     public static Button Ghost(string text)
     {
         var b = new Button
         {
-            Text = text, FlatStyle = FlatStyle.Flat, BackColor = Theme.Header, ForeColor = Theme.HeaderText,
-            Font = Theme.Base, AutoSize = true, Padding = new Padding(8, 3, 8, 3), Cursor = Cursors.Hand,
-            Margin = new Padding(6, 0, 0, 0),
+            Text = text.ToUpperInvariant(), FlatStyle = FlatStyle.Flat, BackColor = Theme.Header, ForeColor = Theme.HeaderText,
+            Font = Theme.CapsLarge, AutoSize = true, Padding = new Padding(10, 5, 10, 5), Cursor = Cursors.Hand,
+            Margin = new Padding(6, 0, 0, 0), UseMnemonic = false,
         };
         b.FlatAppearance.BorderColor = Theme.HeaderBorder;
-        b.FlatAppearance.MouseOverBackColor = Color.FromArgb(44, 50, 57);
+        b.FlatAppearance.MouseOverBackColor = Theme.HeaderHover;
+        b.FlatAppearance.MouseDownBackColor = Theme.HeaderHover;
         b.EnabledChanged += (_, _) => b.ForeColor = b.Enabled ? Theme.HeaderText : Theme.HeaderMuted;
         return b;
     }
 
     public static Button Secondary(string text)
     {
-        var b = new Button
-        {
-            Text = text, FlatStyle = FlatStyle.Flat, BackColor = Theme.Window, ForeColor = Theme.Text,
-            Font = Theme.Base, AutoSize = true, Padding = new Padding(8, 3, 8, 3), Cursor = Cursors.Hand,
-            Margin = new Padding(6, 0, 0, 0),
-        };
-        b.FlatAppearance.BorderColor = Theme.Border;
-        b.FlatAppearance.MouseOverBackColor = Theme.Panel;
+        var b = new Button { Text = text, AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
+        MakeSecondary(b);
         return b;
+    }
+
+    public static void MakeSecondary(Button b)
+    {
+        b.FlatStyle = FlatStyle.Flat;
+        b.BackColor = Theme.Raised;
+        b.ForeColor = Theme.Text;
+        b.Font = Theme.Base;
+        b.Padding = new Padding(10, 4, 10, 4);
+        b.Cursor = Cursors.Hand;
+        b.UseVisualStyleBackColor = false;
+        b.FlatAppearance.BorderColor = Theme.Border;
+        b.FlatAppearance.MouseOverBackColor = Theme.Track;
+        b.FlatAppearance.MouseDownBackColor = Theme.Track;
+        b.EnabledChanged += (_, _) => b.ForeColor = b.Enabled ? Theme.Text : Theme.Muted;
     }
 
     public static void Dot(Graphics g, Color c, int x, int y, int d = 8)
@@ -57,7 +74,7 @@ static class Ui
 
     public static void Bar(Graphics g, Rectangle r, double frac, Color fill)
     {
-        using var back = new SolidBrush(Color.FromArgb(232, 235, 239));
+        using var back = new SolidBrush(Theme.Track);
         using var f = new SolidBrush(fill);
         g.FillRectangle(back, r);
         g.FillRectangle(f, r.X, r.Y, (int)Math.Round(r.Width * Math.Clamp(frac, 0, 1)), r.Height);
@@ -75,7 +92,7 @@ sealed class MetricBlock : Control
     public MetricBlock()
     {
         DoubleBuffered = true;
-        Size = new Size(190, 58);
+        Size = new Size(190, 66);
         Margin = new Padding(0);
         BackColor = Theme.Panel;
     }
@@ -83,15 +100,15 @@ sealed class MetricBlock : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        TextRenderer.DrawText(g, Caption, Theme.Small, new Point(14, 7), Theme.Muted);
-        TextRenderer.DrawText(g, Value, Theme.Metric, new Point(12, 20), ValueColor);
+        TextRenderer.DrawText(g, Caption, Theme.Caps, new Point(16, 8), Theme.Muted);
+        TextRenderer.DrawText(g, Value, Theme.Metric, new Point(14, 24), ValueColor);
         if (Note.Length > 0)
         {
             var w = TextRenderer.MeasureText(Value, Theme.Metric).Width;
-            TextRenderer.DrawText(g, Note, Theme.Small, new Point(12 + w, 29), Theme.Muted);
+            TextRenderer.DrawText(g, Note, Theme.Small, new Point(12 + w, 32), Theme.Muted);
         }
         using var p = new Pen(Theme.Border);
-        g.DrawLine(p, Width - 1, 10, Width - 1, Height - 10);
+        g.DrawLine(p, Width - 1, 12, Width - 1, Height - 12);
     }
 }
 
@@ -122,7 +139,7 @@ sealed class DriverCard : Panel
     public DriverCard()
     {
         DoubleBuffered = true;
-        BackColor = Theme.Window;
+        BackColor = Theme.Panel;
         Padding = new Padding(16);
         ResizeRedraw = true;
         AutoScroll = true;
@@ -171,7 +188,7 @@ sealed class DriverCard : Panel
             int segW = 14, gap = 3, sx = x + w - 6 * (segW + gap);
             for (int i = 0; i < 6; i++)
             {
-                var c = i < v.Before[k] ? Theme.Accent : i < v.After[k] ? Color.FromArgb(120, 170, 225) : Color.FromArgb(228, 231, 235);
+                var c = i < v.Before[k] ? Theme.Accent : i < v.After[k] ? Theme.SkillGained : Theme.Track;
                 using var b = new SolidBrush(c);
                 g.FillRectangle(b, sx + i * (segW + gap), y + 4, segW, 8);
             }
@@ -244,10 +261,10 @@ sealed class DriverCard : Panel
 
     static void Section(Graphics g, string title, int x, ref int y, int w)
     {
-        TextRenderer.DrawText(g, title.ToUpperInvariant(), Theme.Small, new Point(x, y), Theme.Muted);
+        TextRenderer.DrawText(g, title.ToUpperInvariant(), Theme.Caps, new Point(x, y), Theme.Accent);
         using var p = new Pen(Theme.Border);
-        int tw = TextRenderer.MeasureText(title.ToUpperInvariant(), Theme.Small).Width;
-        g.DrawLine(p, x + tw + 6, y + 8, x + w, y + 8);
+        int tw = TextRenderer.MeasureText(title.ToUpperInvariant(), Theme.Caps).Width;
+        g.DrawLine(p, x + tw + 8, y + 9, x + w, y + 9);
         y += 22;
     }
 }
@@ -280,7 +297,7 @@ sealed class BarChart : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        TextRenderer.DrawText(g, Title, Theme.Bold, new Point(12, 8), Theme.Text);
+        TextRenderer.DrawText(g, Title.ToUpperInvariant(), Theme.Caps, new Point(12, 10), Theme.Muted);
         if (_data.Count == 0)
         {
             TextRenderer.DrawText(g, T("Пока нет данных — появятся после офлайн-рейсов", "No data yet — appears after offline jobs"),
@@ -297,7 +314,7 @@ sealed class BarChart : Control
         if (_plot.Width < 20 || _plot.Height < 20) return;
         int Y(double v) => _plot.Bottom - (int)Math.Round((v - bottom) / (top - bottom) * _plot.Height);
 
-        using var grid = new Pen(Color.FromArgb(238, 240, 243));
+        using var grid = new Pen(Theme.Grid);
         using var axis = new Pen(Theme.Border);
         for (double t = bottom; t <= top + step / 2; t += step)
         {
@@ -321,8 +338,7 @@ sealed class BarChart : Control
             {
                 var r = new RectangleF(x, Math.Min(y0, y1), barW, Math.Abs(y1 - y0));
                 using var brush = new SolidBrush(i == _hover ? Theme.AccentHover : Theme.Accent);
-                using var path = RoundedEnd(r, Math.Min(4, r.Height), value >= 0);
-                g.FillPath(brush, path);
+                g.FillRectangle(brush, r);
             }
             if (i % every == 0)
             {
@@ -332,28 +348,6 @@ sealed class BarChart : Control
             }
         }
         g.SmoothingMode = SmoothingMode.Default;
-    }
-
-    static GraphicsPath RoundedEnd(RectangleF r, float rad, bool up)
-    {
-        var p = new GraphicsPath();
-        float d = rad * 2;
-        if (rad < 0.5f) { p.AddRectangle(r); return p; }
-        if (up)
-        {
-            p.AddLine(r.Left, r.Bottom, r.Left, r.Top + rad);
-            p.AddArc(r.Left, r.Top, d, d, 180, 90);
-            p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-            p.AddLine(r.Right, r.Top + rad, r.Right, r.Bottom);
-        }
-        else
-        {
-            p.AddLine(r.Left, r.Top, r.Right, r.Top);
-            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-        }
-        p.CloseFigure();
-        return p;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -383,9 +377,43 @@ sealed class ProfileCombo : ComboBox
 {
     const int WM_MOUSEWHEEL = 0x020A;
 
+    // drawn by hand: a stock drop-down list stays light whatever its colours
+    public ProfileCombo()
+    {
+        DrawMode = DrawMode.OwnerDrawFixed;
+        FlatStyle = FlatStyle.Flat;
+        BackColor = Theme.HeaderHover;
+        ForeColor = Theme.HeaderText;
+        ItemHeight = 22;
+    }
+
+    protected override void OnDrawItem(DrawItemEventArgs e)
+    {
+        bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
+        bool sel = (e.State & DrawItemState.Selected) != 0 && !edit;
+        using (var b = new SolidBrush(sel ? Theme.Selection : edit ? Theme.HeaderHover : Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
+        if (sel) using (var a = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(a, e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
+        if (e.Index >= 0)
+            TextRenderer.DrawText(e.Graphics, Items[e.Index]?.ToString(), Theme.Bold, Rectangle.Inflate(e.Bounds, -6, 0),
+                edit ? Theme.HeaderText : Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+    }
+
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WM_MOUSEWHEEL && !DroppedDown) return;
         base.WndProc(ref m);
+        if (m.Msg == 0x000F) PaintButton(); // WM_PAINT: the drop-down button is drawn by Windows in light colours
+    }
+
+    void PaintButton()
+    {
+        using var g = CreateGraphics();
+        int w = SystemInformation.VerticalScrollBarWidth;
+        var r = new Rectangle(ClientSize.Width - w - 1, 1, w, ClientSize.Height - 2);
+        using (var b = new SolidBrush(BackColor)) g.FillRectangle(b, r);
+        using (var p = new Pen(Theme.HeaderBorder)) g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+        int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        using var a = new SolidBrush(Enabled ? Theme.Accent : Theme.HeaderMuted);
+        g.FillPolygon(a, new[] { new Point(cx - 4, cy - 2), new Point(cx + 4, cy - 2), new Point(cx, cy + 3) });
     }
 }

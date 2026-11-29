@@ -1,0 +1,76 @@
+namespace Ocs.Core;
+
+// Real-world latitude/longitude of ETS2 cities, for a schematic map. The game keeps city positions only in its
+// binary map sectors, so the map is drawn from real geography: routes are straight lines, not the game's roads.
+public static class CityCoords
+{
+    public static bool TryGet(string city, out (double Lat, double Lon) at) => All.TryGetValue(city, out at);
+
+    public static readonly IReadOnlyDictionary<string, (double Lat, double Lon)> All = new Dictionary<string, (double, double)>
+    {
+        // base game
+        ["aberdeen"] = (57.15, -2.09), ["amsterdam"] = (52.37, 4.90), ["antwerp"] = (51.22, 4.40), ["berlin"] = (52.52, 13.40),
+        ["bern"] = (46.95, 7.45), ["birmingham"] = (52.49, -1.89), ["bratislava"] = (48.15, 17.11), ["bremen"] = (53.08, 8.80),
+        ["brno"] = (49.20, 16.61), ["brussel"] = (50.85, 4.35), ["calais"] = (50.95, 1.86), ["cambridge"] = (52.21, 0.12),
+        ["cardiff"] = (51.48, -3.18), ["carlisle"] = (54.89, -2.94), ["dijon"] = (47.32, 5.04), ["dortmund"] = (51.51, 7.47),
+        ["dover"] = (51.13, 1.31), ["dresden"] = (51.05, 13.74), ["duisburg"] = (51.43, 6.76), ["dusseldorf"] = (51.23, 6.78),
+        ["edinburgh"] = (55.95, -3.19), ["eindhoven"] = (51.44, 5.47), ["erfurt"] = (50.98, 11.03), ["felixstowe"] = (51.96, 1.35),
+        ["frankfurt"] = (50.11, 8.68), ["geneve"] = (46.20, 6.14), ["glasgow"] = (55.86, -4.25), ["graz"] = (47.07, 15.44),
+        ["grimsby"] = (53.57, -0.08), ["groningen"] = (53.22, 6.57), ["hamburg"] = (53.55, 9.99), ["hannover"] = (52.37, 9.73),
+        ["harwich"] = (51.94, 1.28), ["hull"] = (53.74, -0.33), ["ijmuiden"] = (52.46, 4.62), ["innsbruck"] = (47.27, 11.40),
+        ["kassel"] = (51.31, 9.48), ["kiel"] = (54.32, 10.14), ["klagenfurt"] = (46.62, 14.31), ["koln"] = (50.94, 6.96),
+        ["leipzig"] = (51.34, 12.37), ["liege"] = (50.63, 5.57), ["lille"] = (50.63, 3.06), ["linz"] = (48.31, 14.29),
+        ["liverpool"] = (53.41, -2.98), ["london"] = (51.51, -0.13), ["luxembourg"] = (49.61, 6.13), ["lyon"] = (45.76, 4.84),
+        ["magdeburg"] = (52.13, 11.63), ["manchester"] = (53.48, -2.24), ["mannheim"] = (49.49, 8.47), ["metz"] = (49.12, 6.18),
+        ["milano"] = (45.46, 9.19), ["munchen"] = (48.14, 11.58), ["newcastle"] = (54.98, -1.62), ["nurnberg"] = (49.45, 11.08),
+        ["osnabruck"] = (52.28, 8.05), ["paris"] = (48.86, 2.35), ["plymouth"] = (50.38, -4.14), ["poznan"] = (52.41, 16.93),
+        ["prague"] = (50.08, 14.44), ["reims"] = (49.26, 4.03), ["rostock"] = (54.09, 12.10), ["rotterdam"] = (51.92, 4.48),
+        ["salzburg"] = (47.81, 13.04), ["sheffield"] = (53.38, -1.47), ["southampton"] = (50.91, -1.40), ["strasbourg"] = (48.57, 7.75),
+        ["stuttgart"] = (48.78, 9.18), ["swansea"] = (51.62, -3.94), ["szczecin"] = (53.43, 14.55), ["torino"] = (45.07, 7.69),
+        ["travemunde"] = (53.96, 10.87), ["trieste"] = (45.65, 13.78), ["venezia"] = (45.44, 12.32), ["verona"] = (45.44, 10.99),
+        ["werlte"] = (52.85, 7.68), ["wien"] = (48.21, 16.37), ["winsen"] = (53.36, 10.21), ["wroclaw"] = (51.11, 17.03),
+        ["zurich"] = (47.38, 8.54),
+        // map DLCs: the larger cities; a city missing here is listed under the map instead of drawn
+        ["kobenhavn"] = (55.68, 12.57), ["aalborg"] = (57.05, 9.92), ["esbjerg"] = (55.48, 8.45), ["frederikshavn"] = (57.44, 10.54),
+        ["odense"] = (55.40, 10.39), ["gedser"] = (54.57, 11.93), ["hirtshals"] = (57.59, 9.96), ["oslo"] = (59.91, 10.75),
+        ["bergen"] = (60.39, 5.32), ["stavanger"] = (58.97, 5.73), ["kristiansand"] = (58.15, 7.99), ["stockholm"] = (59.33, 18.07),
+        ["goteborg"] = (57.71, 11.97), ["malmo"] = (55.60, 13.00), ["helsingborg"] = (56.05, 12.69), ["jonkoping"] = (57.78, 14.16),
+        ["kalmar"] = (56.66, 16.36), ["karlskrona"] = (56.16, 15.59), ["linkoping"] = (58.41, 15.62), ["orebro"] = (59.27, 15.21),
+        ["uppsala"] = (59.86, 17.64), ["vasteraas"] = (59.61, 16.55), ["nynashamn"] = (58.90, 17.95), ["trelleborg"] = (55.38, 13.16),
+        ["sodertalje"] = (59.20, 17.63), ["vaxjo"] = (56.88, 14.81),
+        ["bordeaux"] = (44.84, -0.58), ["brest"] = (48.39, -4.49), ["marseille"] = (43.30, 5.37), ["nice"] = (43.70, 7.27),
+        ["toulouse"] = (43.60, 1.44), ["nantes"] = (47.22, -1.55), ["rennes"] = (48.11, -1.68), ["le_havre"] = (49.49, 0.11),
+        ["montpellier"] = (43.61, 3.88), ["limoges"] = (45.83, 1.26), ["clermont_fe"] = (45.78, 3.09), ["bourges"] = (47.08, 2.40),
+        ["la_rochelle"] = (46.16, -1.15), ["le_mans"] = (48.00, 0.20), ["larochelle"] = (46.16, -1.15), ["lehavre"] = (49.49, 0.11),
+        ["roma"] = (41.90, 12.50), ["napoli"] = (40.85, 14.27), ["bologna"] = (44.49, 11.34), ["firenze"] = (43.77, 11.26),
+        ["genova"] = (44.41, 8.93), ["bari"] = (41.12, 16.87), ["ancona"] = (43.62, 13.52), ["pescara"] = (42.46, 14.21),
+        ["livorno"] = (43.55, 10.31), ["taranto"] = (40.46, 17.25), ["palermo"] = (38.12, 13.36), ["catania"] = (37.50, 15.09),
+        ["messina"] = (38.19, 15.55), ["cagliari"] = (39.22, 9.12), ["olbia"] = (40.92, 9.50), ["parma"] = (44.80, 10.33),
+        ["villa_s_giov"] = (38.22, 15.64), ["suzzara"] = (44.99, 10.74), ["cassino"] = (41.49, 13.83),
+        ["tallinn"] = (59.44, 24.75), ["riga"] = (56.95, 24.11), ["vilnius"] = (54.69, 25.28), ["kaunas"] = (54.90, 23.90),
+        ["klaipeda"] = (55.71, 21.13), ["helsinki"] = (60.17, 24.94), ["turku"] = (60.45, 22.27), ["kotka"] = (60.47, 26.95),
+        ["lahti"] = (60.98, 25.66), ["tampere"] = (61.50, 23.76), ["kouvola"] = (60.87, 26.70), ["loviisa"] = (60.46, 26.23),
+        ["parnu"] = (58.39, 24.50), ["tartu"] = (58.38, 26.72), ["daugavpils"] = (55.87, 26.53), ["liepaja"] = (56.51, 21.01),
+        ["ventspils"] = (57.39, 21.57), ["valmiera"] = (57.54, 25.43), ["siauliai"] = (55.93, 23.31), ["panevezys"] = (55.73, 24.36),
+        ["kaliningrad"] = (54.71, 20.51), ["st_petersburg"] = (59.93, 30.34), ["sosnovy_bor"] = (59.90, 29.09),
+        ["madrid"] = (40.42, -3.70), ["barcelona"] = (41.39, 2.17), ["valencia"] = (39.47, -0.38), ["sevilla"] = (37.39, -5.98),
+        ["lisboa"] = (38.72, -9.14), ["porto"] = (41.15, -8.61), ["bilbao"] = (43.26, -2.93), ["zaragoza"] = (41.65, -0.89),
+        ["malaga"] = (36.72, -4.42), ["murcia"] = (37.99, -1.13), ["valladolid"] = (41.65, -4.72), ["a_coruna"] = (43.36, -8.41),
+        ["vigo"] = (42.24, -8.72), ["granada"] = (37.18, -3.60), ["salamanca"] = (40.97, -5.66), ["leon"] = (42.60, -5.57),
+        ["pamplona"] = (42.81, -1.65), ["tarragona"] = (41.12, 1.25), ["almeria"] = (36.84, -2.46), ["cordoba"] = (37.89, -4.78),
+        ["badajoz"] = (38.88, -6.97), ["faro"] = (37.02, -7.93), ["coimbra"] = (40.21, -8.43), ["setubal"] = (38.52, -8.89),
+        ["sines"] = (37.96, -8.87), ["algeciras"] = (36.13, -5.45), ["cartagena"] = (37.60, -0.98), ["gijon"] = (43.53, -5.66),
+        ["santander"] = (43.46, -3.80), ["burgos"] = (42.34, -3.70),
+        ["warszawa"] = (52.23, 21.01), ["krakow"] = (50.06, 19.94), ["gdansk"] = (54.35, 18.65), ["lodz"] = (51.76, 19.46),
+        ["katowice"] = (50.26, 19.02), ["lublin"] = (51.25, 22.57), ["olsztyn"] = (53.78, 20.49), ["bialystok"] = (53.13, 23.16),
+        ["bydgoszcz"] = (53.12, 18.01), ["kosice"] = (48.72, 21.26), ["banska_bystrica"] = (48.74, 19.15), ["budapest"] = (47.50, 19.04),
+        ["debrecen"] = (47.53, 21.63), ["szeged"] = (46.25, 20.15), ["pecs"] = (46.07, 18.23), ["gyor"] = (47.69, 17.63),
+        ["ostrava"] = (49.82, 18.26), ["bucuresti"] = (44.43, 26.10), ["cluj_napoca"] = (46.77, 23.59), ["timisoara"] = (45.75, 21.23),
+        ["constanta"] = (44.18, 28.65), ["iasi"] = (47.16, 27.59), ["sofia"] = (42.70, 23.32), ["plovdiv"] = (42.14, 24.75),
+        ["varna"] = (43.21, 27.91), ["burgas"] = (42.50, 27.47), ["istanbul"] = (41.01, 28.98), ["edirne"] = (41.68, 26.56),
+        ["tekirdag"] = (40.98, 27.51), ["beograd"] = (44.79, 20.45), ["novi_sad"] = (45.27, 19.83), ["nis"] = (43.32, 21.90),
+        ["zagreb"] = (45.81, 15.98), ["ljubljana"] = (46.06, 14.51), ["maribor"] = (46.55, 15.65), ["rijeka"] = (45.33, 14.44),
+        ["split"] = (43.51, 16.44), ["sarajevo"] = (43.86, 18.41), ["podgorica"] = (42.44, 19.26), ["skopje"] = (41.99, 21.43),
+        ["thessaloniki"] = (40.64, 22.94), ["athens"] = (37.98, 23.73),
+    };
+}

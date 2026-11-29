@@ -1,4 +1,4 @@
-using static Ocs.Core.Loc;
+﻿using static Ocs.Core.Loc;
 
 namespace Ocs.Launcher;
 
@@ -48,7 +48,7 @@ sealed class WelcomeForm : Form
 
     int _page;
     readonly Label _title = new() { Font = Theme.Big, ForeColor = Theme.Text, AutoSize = false, Height = 80, Dock = DockStyle.Top };
-    readonly Label _body = new() { Font = new Font("Segoe UI", 10f), ForeColor = Theme.Text, Dock = DockStyle.Fill };
+    readonly Label _body = new() { Font = Theme.Base, ForeColor = Theme.Text, Dock = DockStyle.Fill };
     readonly Button _next = Ui.Primary("");
     readonly Button _back = Ui.Secondary(T("Назад", "Back"));
     readonly Panel _dots = new() { Width = 80, Height = 24 };
@@ -88,6 +88,7 @@ sealed class WelcomeForm : Form
         content.Controls.Add(footer);
         Controls.Add(content);
         Controls.Add(band);
+        Theme.Apply(this);
 
         _next.Click += (_, _) => { if (_page == _pages.Length - 1) { DialogResult = DialogResult.OK; Close(); } else Show(_page + 1); };
         _back.Click += (_, _) => Show(_page - 1);

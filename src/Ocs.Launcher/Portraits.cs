@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using Ocs.Core;
@@ -144,7 +144,7 @@ static class Portraits
         }
         else
         {
-            using var b = new SolidBrush(Color.FromArgb(232, 233, 230));
+            using var b = new SolidBrush(Theme.Track);
             g.FillPath(b, clip);
             TextRenderer.DrawText(g, fallback, Theme.Small, r, Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }

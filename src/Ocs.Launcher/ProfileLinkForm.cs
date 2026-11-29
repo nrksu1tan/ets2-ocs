@@ -1,4 +1,4 @@
-using Ocs.Core;
+﻿using Ocs.Core;
 using static Ocs.Core.Loc;
 
 namespace Ocs.Launcher;
@@ -74,6 +74,7 @@ sealed class ProfileLinkForm : Form
         CancelButton = close;
         flow.Controls.Add(close);
         Controls.Add(flow);
+        Theme.Apply(this);
         Load += (_, _) => Fill();
     }
 

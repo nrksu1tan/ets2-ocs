@@ -50,4 +50,19 @@ public sealed record JobSchedule(long Start, int UsedAtStart, int DriveMinutes, 
     }
 
     public double Progress(long now) => Math.Clamp((double)(now - Start) / Math.Max(1, End - Start), 0, 1);
+
+    // share of the road behind the truck: rest stops count as standing still (the ferry counts as road)
+    public double RouteProgress(double now)
+    {
+        double driven = 0, total = 0, prev = Start;
+        bool driving = true;
+        foreach (var e in Events)
+        {
+            double len = e.Time - prev;
+            if (driving) { total += len; driven += Math.Clamp(now - prev, 0, len); }
+            driving = e.Param != 1;
+            prev = e.Time;
+        }
+        return total <= 0 ? (now >= End ? 1 : 0) : Math.Clamp(driven / total, 0, 1);
+    }
 }

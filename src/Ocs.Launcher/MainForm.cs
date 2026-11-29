@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Win32;
 using Ocs.Core;
@@ -35,9 +35,9 @@ sealed class MainForm : Form
     public string? StartEdit { get; init; }
 
     readonly ProfileCombo _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, Font = Theme.Base, Margin = new Padding(10, 3, 0, 0) };
-    readonly LinkLabel _link = new() { AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.AccentSoft, ActiveLinkColor = Theme.Accent, Visible = false };
+    readonly LinkLabel _link = new() { AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.Accent, ActiveLinkColor = Theme.AccentHover, Visible = false };
     ProfileInfo? _original, _copy;
-    readonly LinkLabel _connect = new() { Text = T("Подключить профиль", "Connect profile"), AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.AccentSoft, ActiveLinkColor = Theme.Accent };
+    readonly LinkLabel _connect = new() { Text = T("Подключить профиль", "Connect profile"), AutoSize = true, Margin = new Padding(10, 7, 0, 0), LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent };
     readonly Label _gameStatus = new() { AutoSize = false, Dock = DockStyle.Fill, AutoEllipsis = true, Font = Theme.Base, ForeColor = Theme.HeaderMuted, BackColor = Theme.Header, Padding = new Padding(30, 7, 8, 0) };
     readonly Button _play = Ui.Primary(T("Синхронизировать и запустить ETS2", "Sync and start ETS2"));
     readonly Button _syncOnly = Ui.Ghost(T("Только синхронизировать", "Sync only"));
@@ -45,17 +45,17 @@ sealed class MainForm : Form
     readonly ContextMenuStrip _settingsMenu = new();
     Color _gameDot = Theme.Idle;
 
-    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(290, 58) };
-    readonly MetricBlock _mBusy = new() { Caption = T("В РАБОТЕ", "WORKING"), Size = new Size(220, 58) };
+    readonly MetricBlock _mOffline = new() { Caption = T("ОФЛАЙН", "OFFLINE"), Size = new Size(290, 66) };
+    readonly MetricBlock _mBusy = new() { Caption = T("В РАБОТЕ", "WORKING"), Size = new Size(220, 66) };
     readonly MetricBlock _mJobs = new() { Caption = T("РЕЙСОВ ЗАКРЫТО ОФЛАЙН", "JOBS DONE OFFLINE") };
     readonly MetricBlock _mNet = new() { Caption = T("ПРИБЫЛЬ ОФЛАЙН (ОЦЕНКА)", "OFFLINE PROFIT (ESTIMATE)") };
-    readonly MetricBlock _mBalance = new() { Caption = T("БАЛАНС ПОСЛЕ СИНХРОНИЗАЦИИ", "BALANCE AFTER SYNC"), Size = new Size(420, 58) };
+    readonly MetricBlock _mBalance = new() { Caption = T("БАЛАНС ПОСЛЕ СИНХРОНИЗАЦИИ", "BALANCE AFTER SYNC"), Size = new Size(420, 66) };
     readonly Panel _alert = new() { Dock = DockStyle.Top, Height = 28, BackColor = Theme.WarnBack, Visible = false, Padding = new Padding(16, 6, 16, 0) };
     readonly Label _alertText = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn, Font = Theme.Base, AutoEllipsis = true };
 
     readonly DataGridView _grid = new();
     readonly DriverCard _card = new() { Dock = DockStyle.Fill };
-    readonly TabControl _tabs = new() { Dock = DockStyle.Fill, Font = Theme.Base, Padding = new Point(12, 4) };
+    readonly FlatTabs _tabs = new() { Dock = DockStyle.Fill, Font = Theme.Base };
     readonly TabPage _warnPage = new() { BackColor = Theme.Window };
     readonly TabPage _planPage = new() { BackColor = Theme.Window };
     readonly ListView _jobs = List();
@@ -65,7 +65,21 @@ sealed class MainForm : Form
     readonly ListView _accuracy = List();
     readonly Label _accuracyText = new() { Dock = DockStyle.Top, Height = 26, ForeColor = Theme.Text, Font = Theme.Bold, Padding = new Padding(10, 6, 0, 0) };
     readonly BarChart _chart = new() { Dock = DockStyle.Fill };
-    readonly TextBox _plan = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9f), BackColor = Theme.Window };
+    readonly MapView _map = new() { Dock = DockStyle.Fill };
+    readonly BarChart _historyChart = new() { Dock = DockStyle.Fill };
+    readonly HBarChart _driverChart = new() { Dock = DockStyle.Fill };
+    readonly LineChart _balanceChart = new() { Dock = DockStyle.Fill };
+    readonly BarChart _forecastDayChart = new() { Dock = DockStyle.Fill };
+    readonly ListView _forecast = List();
+    readonly ListView _forecastDrivers = List();
+    readonly Label _forecastNote = new() { Dock = DockStyle.Top, Height = 40, ForeColor = Theme.Muted, Padding = new Padding(10, 6, 10, 0) };
+    readonly ListView _mods = List();
+    readonly Label _modsNote = new() { Dock = DockStyle.Top, Height = 28, ForeColor = Theme.Text, Font = Theme.Bold, Padding = new Padding(10, 7, 10, 0) };
+    IReadOnlyList<ForecastPoint> _fc = [];
+    IReadOnlyList<ModInfo> _modList = [];
+    (string Dir, DateTime At) _modsRead;
+    readonly HashSet<string> _notifiedIdle = [];
+    readonly TextBox _plan = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = Theme.Mono, BackColor = Theme.Window, ForeColor = Theme.Text };
     readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted };
     readonly Dictionary<string, DriverView> _views = [];
 
@@ -85,7 +99,10 @@ sealed class MainForm : Form
         var settings = new LauncherSettings();
         if (_store.Meta("policy") is { } pol && Enum.TryParse<NextJobPolicy>(pol, out var p)) settings.Policy = p;
         _svc = new LauncherService(_store, settings);
-        _chart.Format = v => _cur.FormatUnits(v);
+        _chart.Format = _historyChart.Format = _driverChart.Format = _balanceChart.Format = _forecastDayChart.Format = v => _cur.FormatUnits(v);
+        _map.CityName = City;
+        _map.VirtualNow = MapNow;
+        _map.TruckClicked += id => { SelectDriver(id); ShowCard(); _map.SelectedId = id; _map.Invalidate(); };
 
         Text = T("OCS — офлайн-компания ETS2", "OCS — ETS2 offline company");
         Font = Theme.Base;
@@ -94,6 +111,7 @@ sealed class MainForm : Form
         MinimumSize = new Size(1000, 600);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = AppIcon.Create(32);
+        ToolStripManager.Renderer = new DarkRenderer();
         SetTrayIcon(Theme.Idle);
 
         BuildGrid();
@@ -105,15 +123,16 @@ sealed class MainForm : Form
         top.Panel1.Controls.Add(_grid);
         top.Panel2.Controls.Add(_card);
         top.Panel1.BackColor = top.Panel2.BackColor = Theme.Window;
-        var body = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2, SplitterWidth = 1, BackColor = Theme.Border };
+        var body = _body = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2, SplitterWidth = 1, BackColor = Theme.Border };
         body.Panel1.Controls.Add(top);
         body.Panel2.Controls.Add(_tabs);
+        body.Panel2.Controls.Add(new TabStrip(_tabs));
         body.Panel1.BackColor = body.Panel2.BackColor = Theme.Window;
         var host = new Panel { Dock = DockStyle.Fill };
         host.Controls.Add(_overlay);
         host.Controls.Add(body);
 
-        var strip = new StatusStrip { BackColor = Theme.Panel, SizingGrip = true };
+        var strip = new StatusStrip { BackColor = Theme.Header, SizingGrip = false };
         strip.Items.Add(_status);
 
         _alert.Controls.Add(_alertText);
@@ -130,6 +149,7 @@ sealed class MainForm : Form
         {
             top.SplitterDistance = Math.Max(500, top.Width - 350);
             body.SplitterDistance = Math.Max(300, body.Height - 230);
+            FitTabs();
         };
         _timer.Tick += (_, _) => Tick();
         Shown += (_, _) =>
@@ -148,16 +168,19 @@ sealed class MainForm : Form
                 CheckUpdates(manual: false);
         };
         FormClosing += OnClosing;
+        Theme.Apply(this);
         BuildTray();
     }
 
     Control BuildHeader()
     {
-        var header = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Theme.Header, Padding = new Padding(16, 13, 16, 0) };
+        var header = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = Theme.Header, Padding = new Padding(16, 14, 16, 2) };
+        header.Paint += (_, e) => { using var a = new SolidBrush(Theme.Accent); e.Graphics.FillRectangle(a, 0, header.Height - 2, header.Width, 2); };
+        header.Resize += (_, _) => header.Invalidate();
         var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Header, Margin = new Padding(0) };
         var logo = new PictureBox { Image = AppIcon.Draw(24), Size = new Size(24, 24), Margin = new Padding(0, 2, 8, 0) };
-        var title = new Label { Text = "OCS", Font = Theme.Title, AutoSize = true, Margin = new Padding(0, 4, 0, 0), ForeColor = Theme.HeaderText };
-        var subtitle = new Label { Text = T("офлайн-компания ETS2", "ETS2 offline company"), AutoSize = true, ForeColor = Theme.HeaderMuted, Margin = new Padding(4, 7, 8, 0) };
+        var title = new Label { Text = "OCS", Font = Theme.Big, AutoSize = true, Margin = new Padding(0, -2, 0, 0), ForeColor = Theme.HeaderText };
+        var subtitle = new Label { Text = T("ОФЛАЙН-КОМПАНИЯ", "OFFLINE COMPANY"), Font = Theme.Caps, AutoSize = true, ForeColor = Theme.HeaderMuted, Margin = new Padding(6, 9, 12, 0) };
         _gameStatus.Paint += (_, e) => Ui.Dot(e.Graphics, _gameDot, 16, 11);
         left.Controls.AddRange([logo, title, subtitle, _profile, _connect, _link]);
 
@@ -184,7 +207,7 @@ sealed class MainForm : Form
 
     Control BuildMetrics()
     {
-        var strip = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 60, BackColor = Theme.Panel, WrapContents = false, Padding = new Padding(4, 1, 0, 0) };
+        var strip = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 68, BackColor = Theme.Panel, WrapContents = false, Padding = new Padding(4, 1, 0, 0) };
         strip.Paint += (_, e) => { using var p = new Pen(Theme.Border); e.Graphics.DrawLine(p, 0, strip.Height - 1, strip.Width, strip.Height - 1); };
         strip.Controls.AddRange([_mOffline, _mBusy, _mJobs, _mNet, _mBalance]);
         return strip;
@@ -192,7 +215,8 @@ sealed class MainForm : Form
 
     void BuildOverlay()
     {
-        var box = new Panel { Size = new Size(320, 90), BackColor = Theme.Window };
+        var box = new Panel { Size = new Size(320, 90), BackColor = Theme.Panel };
+        box.Paint += (_, e) => { using var pen = new Pen(Theme.Border); e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1); };
         _overlayBar.Location = new Point(30, 52);
         _overlayText.Dock = DockStyle.None;
         _overlayText.Location = new Point(0, 10);
@@ -231,19 +255,19 @@ sealed class MainForm : Form
         g.BackgroundColor = Theme.Window;
         g.BorderStyle = BorderStyle.None;
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        g.GridColor = Color.FromArgb(236, 236, 232);
+        g.GridColor = Theme.Grid;
         g.EnableHeadersVisualStyles = false;
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         g.ColumnHeadersHeight = 32;
         g.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Theme.Window, ForeColor = Theme.Muted, Font = Theme.Small, Padding = new Padding(6, 0, 6, 0),
-            SelectionBackColor = Theme.Window, SelectionForeColor = Theme.Muted,
+            BackColor = Theme.Panel, ForeColor = Theme.Muted, Font = Theme.Caps, Padding = new Padding(8, 0, 6, 0),
+            SelectionBackColor = Theme.Panel, SelectionForeColor = Theme.Muted,
         };
         g.DefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Theme.Window, ForeColor = Theme.Text, Font = Theme.Base, Padding = new Padding(6, 0, 6, 0),
+            BackColor = Theme.Window, ForeColor = Theme.Text, Font = Theme.Base, Padding = new Padding(8, 0, 6, 0),
             SelectionBackColor = Theme.Selection, SelectionForeColor = Theme.Text,
         };
         g.AlternatingRowsDefaultCellStyle.BackColor = Theme.RowAlt;
@@ -261,7 +285,8 @@ sealed class MainForm : Form
             if (right) { c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; }
             g.Columns.Add(c);
         }
-        Col("driver", T("Водитель", "Driver"), 150, fill: true);
+        Col("driver", T("Водитель", "Driver"), 200, fill: true);
+        g.Columns["driver"]!.MinimumWidth = 175;
         Col("level", T("Ур.", "Lvl"), 58, right: true);
         Col("policy", T("Приоритет", "Priority"), 84);
         Col("state", T("Состояние", "State"), 96);
@@ -273,7 +298,7 @@ sealed class MainForm : Form
         Col("eta", T("Доставка", "Delivery"), 110, right: true);
         Col("offline", T("Офлайн", "Offline"), 104, right: true);
         g.CellPainting += PaintCell;
-        g.SelectionChanged += (_, _) => ShowCard();
+        g.SelectionChanged += (_, _) => { ShowCard(); _map.SelectedId = g.CurrentRow?.Tag as string; _map.Invalidate(); };
     }
 
     void PaintCell(object? sender, DataGridViewCellPaintingEventArgs e)
@@ -287,6 +312,7 @@ sealed class MainForm : Form
         var ink = row.DefaultCellStyle.ForeColor.IsEmpty ? Theme.Text : row.DefaultCellStyle.ForeColor;
         if (col == "driver")
         {
+            if (row.Selected) using (var a = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(a, e.CellBounds.X, e.CellBounds.Y, 3, e.CellBounds.Height);
             var id = row.Tag as string ?? "";
             Portraits.DrawRound(e.Graphics, Portraits.For(AvatarOf(id)), new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 4, 26, 26), "");
             var r = new Rectangle(e.CellBounds.X + 40, e.CellBounds.Y, e.CellBounds.Width - 44, e.CellBounds.Height);
@@ -336,8 +362,49 @@ sealed class MainForm : Form
         stats.Controls.Add(right, 1, 0);
         _chart.Title = T("Офлайн-прибыль по дням (оценка)", "Offline profit per day (estimate)");
 
+        Cols(_forecast, (T("Если не играть ещё", "If the game stays closed for"), 170, false), (T("До", "Until"), 100, false), (T("Рейсов", "Jobs"), 60, true),
+            (T("Прибыль", "Profit"), 110, true), (T("Кредиты", "Loans"), 100, true), (T("Баланс", "Balance"), 120, true), (T("Опыт", "XP"), 80, true),
+            (T("Новых уровней", "Level-ups"), 100, true));
+        Cols(_forecastDrivers, (T("Водитель", "Driver"), 150, false), (T("Рейсов за 7 дн.", "Jobs in 7 days"), 110, true), (T("Прибыль", "Profit"), 110, true),
+            (T("Опыт", "XP"), 80, true), (T("Уровень", "Level"), 70, true), (T("Через 7 дней", "In 7 days"), 420, false));
+        Cols(_mods, ("#", 40, true), (T("Мод", "Mod"), 380, false), (T("Откуда", "Source"), 90, false), (T("Сделан для версий", "Made for versions"), 180, false),
+            (T("Статус", "Status"), 360, false));
+        _mods.ShowItemToolTips = true;
+        _mods.DoubleClick +=(_, _) => { if (_mods.SelectedItems.Count == 1 && _mods.SelectedItems[0].Tag is string path) OpenFolder(Directory.Exists(path) ? path : Path.GetDirectoryName(path)!); };
+
+        var forecast = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Window };
+        var fsplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 1, BackColor = Theme.Border, FixedPanel = FixedPanel.Panel1 };
+        fsplit.Panel1.Controls.Add(_forecast);
+        fsplit.Panel2.Controls.Add(_forecastDrivers);
+        fsplit.Panel1.BackColor = fsplit.Panel2.BackColor = Theme.Window;
+        fsplit.HandleCreated += (_, _) => { try { fsplit.SplitterDistance = 172; } catch (InvalidOperationException) { } };
+        forecast.Controls.Add(fsplit);
+        forecast.Controls.Add(_forecastNote);
+
+        var charts = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Theme.Window };
+        charts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        charts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        charts.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        charts.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        charts.Controls.Add(_historyChart, 0, 0);
+        charts.Controls.Add(_driverChart, 1, 0);
+        charts.Controls.Add(_balanceChart, 0, 1);
+        charts.Controls.Add(_forecastDayChart, 1, 1);
+        _historyChart.Title = T("Прибыль по дням, 14 дней (оценка)", "Profit per day, 14 days (estimate)");
+        _driverChart.Title = T("Прибыль по водителям, 14 дней", "Profit per driver, 14 days");
+        _balanceChart.Title = T("Баланс, если не играть 7 дней (прогноз)", "Balance if the game stays closed for 7 days (forecast)");
+        _forecastDayChart.Title = T("Изменение баланса по дням: рейсы минус кредиты (прогноз)", "Balance change per day: jobs minus loans (forecast)");
+        _balanceChart.Empty = T("Прогноз появится, когда игра закрыта и есть сохранение", "The forecast appears while the game is closed");
+
+        var mods = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Window };
+        mods.Controls.Add(_mods);
+        mods.Controls.Add(_modsNote);
+
         _tabs.TabPages.Add(Page(T("Рейсы, закрытые офлайн", "Jobs done offline"), _jobs));
+        _tabs.TabPages.Add(Page(T("Карта", "Map"), _map));
         _tabs.TabPages.Add(Page(T("Статистика", "Statistics"), stats));
+        _tabs.TabPages.Add(Page(T("Графики", "Charts"), charts));
+        _tabs.TabPages.Add(Page(T("Прогноз", "Forecast"), forecast));
         _warnPage.Text = T("Предупреждения", "Warnings");
         _warnPage.Controls.Add(_warnings);
         _tabs.TabPages.Add(_warnPage);
@@ -345,8 +412,30 @@ sealed class MainForm : Form
         _planPage.Controls.Add(_plan);
         _tabs.TabPages.Add(_planPage);
         _tabs.TabPages.Add(Page(T("Журнал", "Log"), _log));
-        _tabs.SelectedIndexChanged += (_, _) => { if (_tabs.SelectedTab == _planPage) UpdatePlan(); };
+        _tabs.TabPages.Add(Page(T("Моды", "Mods"), mods));
+        _tabs.SelectedIndexChanged += (_, _) => { if (_tabs.SelectedTab == _planPage) UpdatePlan(); FitTabs(); };
         static TabPage Page(string title, Control c) { var p = new TabPage(title) { BackColor = Theme.Window }; p.Controls.Add(c); return p; }
+    }
+
+    SplitContainer? _body;
+    int? _bodyNormal;
+
+    // the map, charts and forecast want room: their tabs take most of the window, the others give it back
+    void FitTabs()
+    {
+        if (_body is not { Height: > 400 } b) return;
+        var title = _tabs.SelectedTab?.Text;
+        bool big = title == T("Карта", "Map") || title == T("Графики", "Charts") || title == T("Прогноз", "Forecast") || title == T("Моды", "Mods");
+        try
+        {
+            if (big)
+            {
+                _bodyNormal ??= b.SplitterDistance;
+                b.SplitterDistance = Math.Max(160, (int)(b.Height * 0.32));
+            }
+            else if (_bodyNormal is { } n) { b.SplitterDistance = n; _bodyNormal = null; }
+        }
+        catch (InvalidOperationException) { }
     }
 
     void BuildSettingsMenu()
@@ -586,9 +675,17 @@ sealed class MainForm : Form
                                 $"{DriverName(d.Driver.Id)}: level up, \"{DriverSkills.Name(g.Skill)}\" {g.NewRank}"));
             }
             _notified[d.Driver.Id] = (jobs, d.Gains.Count);
+
+            // a driver who has just run out of work
+            bool idle = StateOf(d, sim).State == DriverState.Idle && d.Outcome != DriverOutcome.Unchanged;
+            if (!idle) _notifiedIdle.Remove(d.Driver.Id);
+            else if (_notifiedIdle.Add(d.Driver.Id) && !fresh)
+                lines.Add(T($"{DriverName(d.Driver.Id)} без работы в {City(d.CityAtEnd)}" + (d.NoJobs ? " — нет подходящих грузов" : ""),
+                            $"{DriverName(d.Driver.Id)} has no work in {City(d.CityAtEnd)}" + (d.NoJobs ? " — no suitable jobs" : "")));
         }
         foreach (var a in st.Advices)
-            if (_notifiedAdvice.Add(a.Text) && !fresh) lines.Add("⚠ " + Advice(a));
+            if (_notifiedAdvice.Add(a.Text) && !fresh) lines.Add(Advice(a));
+        if (NegativeIn() is { } neg && _notifiedAdvice.Add($"forecast-negative:{st.Period.Id}")) lines.Add(NegativeText(neg));
         _notifiedPeriod = st.Period.Id;
         if (lines.Count > 0 && Notifications && !Visible)
             _tray.ShowBalloonTip(5000, T("Компания работает", "The company is working"),
@@ -653,24 +750,31 @@ sealed class MainForm : Form
         var p = Selected;
         try
         {
-            var (state, cur, custom, stats) = await Task.Run(() =>
+            var modsDue = p != null && (_modsRead.Dir != p.Dir || DateTime.UtcNow - _modsRead.At > TimeSpan.FromMinutes(5));
+            var (state, cur, custom, stats, fc, mods) = await Task.Run(() =>
             {
                 var cur = Currency.Euro;
                 LauncherState? s = null;
                 IReadOnlyDictionary<string, Store.DriverCustom> c = new Dictionary<string, Store.DriverCustom>();
+                IReadOnlyList<ForecastPoint> f = [];
+                IReadOnlyList<ModInfo>? m = null;
                 if (p != null)
                 {
                     _svc.UseLanguageOf(p);
                     cur = _svc.CurrencyOf(p);
                     s = _svc.Refresh(p, DateTime.UtcNow);
                     c = _store.DriverCustoms(p.Dir);
+                    f = _svc.Forecast(s, [0, 1, 2, 3, 4, 5, 6, 7]);
+                    if (modsDue) m = _svc.ModsOf(p);
                 }
-                return (s, cur, c, s == null ? null : GatherStats(s));
+                return (s, cur, c, s == null ? null : GatherStats(s), f, m);
             });
             _state = state;
             _cur = cur;
             _custom = custom;
             _stats = stats;
+            _fc = fc;
+            if (mods != null) { _modList = mods; _modsRead = (p!.Dir, DateTime.UtcNow); }
             if (_firstRefresh) { _wasRunning = _state?.GameRunning ?? false; _firstRefresh = false; }
             Render(_state);
             UpdateTray(_state);
@@ -746,7 +850,7 @@ sealed class MainForm : Form
         _original = st?.Profile is { Connected: true } cp ? _svc.OriginalOf(cp) : null;
         _copy = st?.Profile is { Connected: false } op ? _svc.CopyOf(op) : null;
         _link.Visible = _original != null;
-        _link.Text = _original != null ? $"⇄ {_original.Name}" : "";
+        _link.Text = _original != null ? T($"Оригинал: {_original.Name}", $"Original: {_original.Name}") : "";
         _connect.Visible = st?.Profile is { Connected: false };
         _connect.Text = _copy != null ? T($"Открыть «{_copy.Name}»", $"Open \"{_copy.Name}\"")
             : st?.Profile.Cloud == true ? T($"Создать «{ProfileSync.Prefix}{st.Profile.Name}»", $"Create \"{ProfileSync.Prefix}{st.Profile.Name}\"")
@@ -757,27 +861,35 @@ sealed class MainForm : Form
             $"   ·   {_svc.Defs.Source}   ·   {T("валюта", "currency")} {_cur.Code}" +
             (st?.LastSyncLoaded switch
             {
-                true => T("   ·   прошлая синхронизация загружена в игре ✓", "   ·   last sync was loaded in the game ✓"),
+                true => T("   ·   прошлая синхронизация загружена в игре", "   ·   last sync was loaded in the game"),
                 false => T("   ·   прошлую синхронизацию в игре не загружали", "   ·   the last sync was not loaded in the game"),
                 _ => "",
             });
 
         _warnPage.Text = st is { Advices.Count: > 0 } ? T($"Предупреждения ({st.Advices.Count})", $"Warnings ({st.Advices.Count})") : T("Предупреждения", "Warnings");
-        if (st == null) { SetGame(T("Профиль не выбран", "No profile selected"), Theme.Idle); ShowAlert(null); ClearMetrics(); _card.View = null; return; }
+        RenderMods();
+        RenderForecast(st);
+        if (st == null) { SetGame(T("Профиль не выбран", "No profile selected"), Theme.Idle); ShowAlert(null); ClearMetrics(); _card.View = null; RenderMap(null); return; }
         if (st.GameRunning) SetGame(T("ETS2 запущена — офлайн-симуляция на паузе", "ETS2 is running — offline simulation paused"), Theme.Idle);
         else if (st.Sim != null) SetGame(T("ETS2 закрыта — компания работает", "ETS2 closed — the company is working"), Theme.Driving);
         else SetGame(T("ETS2 закрыта", "ETS2 closed"), Theme.Accent);
 
         var alerts = new[] { st.Blocker }.Concat(st.Warnings).Where(s => !string.IsNullOrEmpty(s)).ToList();
         if (st.Advices.Count > 0)
-            alerts.Add(T($"⚠ {st.Advices.Count} предупр.: {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — остальные на вкладке «Предупреждения»" : "")}",
-                         $"⚠ {st.Advices.Count} warning(s): {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — see the Warnings tab" : "")}"));
+            alerts.Add(T($"{st.Advices.Count} предупр.: {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — остальные на вкладке «Предупреждения»" : "")}",
+                         $"{st.Advices.Count} warning(s): {Advice(st.Advices[0])}{(st.Advices.Count > 1 ? " — see the Warnings tab" : "")}"));
+        if (NegativeIn() is { } neg)
+        {
+            var text = NegativeText(neg);
+            alerts.Add(text);
+            _warnings.Items.Add(new ListViewItem(text) { ForeColor = Theme.Warn });
+        }
         ShowAlert(string.Join("   ·   ", alerts));
         foreach (var a in st.Advices) _warnings.Items.Add(new ListViewItem(Advice(a)));
 
         RenderStats();
         LoadLog(st);
-        if (st.Sim is not { } sim) { ClearMetrics(); _card.View = null; _plan.Clear(); return; }
+        if (st.Sim is not { } sim) { ClearMetrics(); _card.View = null; _plan.Clear(); RenderMap(st); return; }
 
         var (driving, resting, _) = Counts(sim);
         int done = sim.Drivers.Sum(d => d.Outcome == DriverOutcome.NativeDeliveredByGame ? 0 : d.Completed.Count(j => !j.Empty));
@@ -801,13 +913,163 @@ sealed class MainForm : Form
         }
         if (selected != null) SelectDriver(selected);
         ShowCard();
+        RenderMap(st);
         if (_tabs.SelectedTab == _planPage) UpdatePlan();
+    }
+
+    // ---- map ----
+
+    // the game minute shown on the map: moves on with the clock between refreshes, but not past the minute the sim reached
+    double? MapNow()
+    {
+        if (_state is not { GameRunning: false, Sim: { } sim, Period: { } period, Base: { } b }) return null;
+        double real = b.GameTime + (DateTime.UtcNow - period.StartedUtc).TotalMinutes;
+        return Math.Min(real, sim.VirtualNow + 2);
+    }
+
+    void RenderMap(LauncherState? st)
+    {
+        _map.Cities = _svc.Defs.CityNames.Keys.ToList();
+        _map.SelectedId = _grid.CurrentRow?.Tag as string;
+        _map.Message = st == null ? T("Профиль не выбран", "No profile selected")
+            : st.GameRunning ? T("ETS2 запущена — водители сейчас работают в игре. Карта оживёт, когда игра закроется.",
+                                 "ETS2 is running — the drivers work in the game now. The map comes alive once the game is closed.")
+            : st.Blocker;
+        if (st?.Sim is not { } sim) { _map.Trucks = []; return; }
+        _map.Trucks = sim.Drivers.Select(d =>
+        {
+            var v = _views.GetValueOrDefault(d.Driver.Id);
+            var job = d.Outcome == DriverOutcome.NativeDeliveredByGame ? null : d.Current ?? d.EmptyRun;
+            return new MapTruck(d.Driver.Id, v?.Title ?? DriverName(d.Driver.Id), v?.StateColor ?? Theme.Idle, v?.State ?? "",
+                d.CityAtEnd, d.Driver.Garage.Replace("garage.", ""), job?.Offer.SourceCity, job?.Offer.TargetCity, job?.Schedule,
+                job == null ? null : job.Empty ? T("без груза", "no cargo") : _svc.Defs.CargoName(job.Offer.CargoToken), v?.Delivery);
+        }).ToList();
+    }
+
+    // ---- forecast ----
+
+    static int Jobs(SimResult sim) => sim.Drivers.Sum(d => d.Outcome == DriverOutcome.NativeDeliveredByGame ? 0 : d.Completed.Count(j => !j.Empty));
+    static int LevelUps(SimResult sim, SkillDefs rules) => sim.Drivers.Sum(d => Math.Max(0, d.SkillsAfter.Level(rules) - d.SkillsBefore.Level(rules)));
+
+    // the first forecast day on which the balance drops below zero, if it is not below zero already
+    ForecastPoint? NegativeIn() =>
+        _fc.Count > 0 && _fc[0].Balance >= 0 ? _fc.FirstOrDefault(f => f.Days > 0 && f.Balance < 0) : null;
+
+    string NegativeText(ForecastPoint f) =>
+        T($"По прогнозу баланс уйдёт в минус через {f.Days} дн. ({Money(f.Balance)}), если не запускать игру" +
+          (f.Sim.Loans is { Total: > 0 } l ? $": платежи по кредитам {Money(l.Total)}" : ""),
+          $"Forecast: the balance goes below zero in {f.Days} day(s) ({Money(f.Balance)}) if the game stays closed" +
+          (f.Sim.Loans is { Total: > 0 } l2 ? $": loan payments {Money(l2.Total)}" : ""));
+
+    void RenderForecast(LauncherState? st)
+    {
+        _forecast.BeginUpdate();
+        _forecastDrivers.BeginUpdate();
+        _forecast.Items.Clear();
+        _forecastDrivers.Items.Clear();
+        var rules = _fc.FirstOrDefault()?.Sim.Skills ?? new SkillDefs();
+        if (_fc.Count == 0)
+        {
+            _forecastNote.Text = st?.GameRunning == true
+                ? T("ETS2 запущена — прогноз появится, когда игра закроется.", "ETS2 is running — the forecast appears once the game is closed.")
+                : T("Прогноза нет: нужен подключённый профиль с сохранением.", "No forecast: a connected profile with a save is needed.");
+        }
+        else
+        {
+            var now = _fc[0];
+            _forecastNote.Text = T(
+                "Что будет, если не запускать игру: та же симуляция, продолженная вперёд. Грузы будущих дней OCS подбирает сама, " +
+                "поэтому чем дальше, тем приблизительнее. Цифры — итог с начала офлайна.",
+                "What happens if the game stays closed: the same simulation, run further on. OCS picks the future days' jobs itself, " +
+                "so the further out, the rougher. Figures are totals since the offline time began.") +
+                (_fc.Any(f => f.Capped) ? T($" После {_svc.Settings.MaxOfflineDays} дн. офлайна расчёт останавливается.",
+                                            $" The calculation stops after {_svc.Settings.MaxOfflineDays} days offline.") : "");
+            foreach (var f in _fc.Where(f => f.Days is 0 or 1 or 3 or 7))
+            {
+                var sim = f.Sim;
+                var item = new ListViewItem([
+                    f.Days == 0 ? T("сейчас", "now") : T($"{f.Days} дн.", $"{f.Days} day(s)"),
+                    DateTime.Now.AddDays(f.Days).ToString("dd.MM HH:mm"),
+                    Jobs(sim).ToString(Ru), Signed(sim.EstimatedNet), sim.Loans is { Total: > 0 } l ? "−" + Money(l.Total) : "",
+                    Money(f.Balance), "+" + sim.Drivers.Sum(d => d.XpGained).ToString("N0", Ru), LevelUps(sim, rules).ToString(Ru)]);
+                if (f.Balance < 0) item.ForeColor = Theme.Warn;
+                if (f.Days == 0) item.Font = Theme.Bold;
+                _forecast.Items.Add(item);
+            }
+            var last = _fc[^1].Sim;
+            foreach (var d in last.Drivers.OrderByDescending(d => d.EstimatedNet))
+            {
+                var job = d.Current ?? d.EmptyRun;
+                var where = job != null
+                    ? T($"в рейсе {City(job.Offer.SourceCity)} → {City(job.Offer.TargetCity)}", $"on a job {City(job.Offer.SourceCity)} → {City(job.Offer.TargetCity)}")
+                    : d.Outcome == DriverOutcome.NativeDeliveredByGame ? T($"ждёт игру в {City(d.CityAtEnd)}", $"waits for the game in {City(d.CityAtEnd)}")
+                    : T($"свободен в {City(d.CityAtEnd)}", $"idle in {City(d.CityAtEnd)}") + (d.NoJobs ? T(" — нет подходящих грузов", " — no suitable jobs") : "");
+                int lvl0 = d.SkillsBefore.Level(rules), lvl = d.SkillsAfter.Level(rules);
+                _forecastDrivers.Items.Add(new ListViewItem([DriverName(d.Driver.Id),
+                    (d.Outcome == DriverOutcome.NativeDeliveredByGame ? 0 : d.Completed.Count(j => !j.Empty)).ToString(Ru),
+                    Signed(d.EstimatedNet), "+" + d.XpGained.ToString("N0", Ru), lvl > lvl0 ? $"{lvl0}→{lvl}" : lvl.ToString(Ru), where]));
+            }
+        }
+        _forecast.EndUpdate();
+        _forecastDrivers.EndUpdate();
+
+        int cappedFrom = _fc.Select((f, i) => (f, i)).FirstOrDefault(x => x.f.Capped, (null!, int.MaxValue)).Item2;
+        _balanceChart.Dashed = cappedFrom;
+        _balanceChart.Data = _fc.Select(f => (DateTime.Now.AddDays(f.Days), _cur.Convert(f.Balance))).ToList();
+        _forecastDayChart.Data = _fc.Count < 2 ? []
+            : _fc.Skip(1).Select((f, i) => (DateTime.Today.AddDays(f.Days), _cur.Convert(f.Sim.MoneyChange - _fc[i].Sim.MoneyChange))).ToList();
+    }
+
+    // ---- mods ----
+
+    IReadOnlyList<ModInfo>? _modsShown;
+
+    // "1.21.*" … "1.56.*" → "1.21–1.56"
+    static string VersionsText(IReadOnlyList<string> versions)
+    {
+        var clean = versions.Select(v => v.Trim().TrimEnd('*').TrimEnd('.')).Where(v => v.Length > 0).Distinct()
+            .OrderBy(v => Version.TryParse(v, out var x) ? x : new Version(0, 0)).ToList();
+        return clean.Count switch { 0 => "", <= 3 => string.Join(", ", clean), _ => $"{clean[0]}–{clean[^1]}" };
+    }
+
+    void RenderMods()
+    {
+        if (ReferenceEquals(_modsShown, _modList)) return;
+        _modsShown = _modList;
+        var version = GameCompat.GameVersion(_svc.GameDocs);
+        _mods.BeginUpdate();
+        _mods.Items.Clear();
+        foreach (var m in _modList)
+        {
+            var fit = m.FitFor(version);
+            var status = !m.Active ? T("не включён", "not active")
+                : fit switch
+                {
+                    ModFit.Fits => T($"подходит к {version}", $"fits {version}"),
+                    ModFit.Outdated => T($"сделан для другой версии — в {version} может не работать", $"made for another version — may not work in {version}"),
+                    ModFit.Missing => m.Workshop ? T("файлы не найдены — подписка снята или не скачана", "files not found — unsubscribed or not downloaded")
+                                                 : T("файл не найден в папке mod", "file not found in the mod folder"),
+                    _ => T("версии не указаны — игра его не проверяет", "no versions stated — the game does not check it"),
+                };
+            if (!m.Active && fit == ModFit.Outdated) status += T(", сделан для другой версии", ", made for another version");
+            var item = new ListViewItem([m.Active ? (m.Order + 1).ToString(Ru) : "", m.Name, m.Workshop ? "Workshop" : T("папка mod", "mod folder"),
+                VersionsText(m.Compatible), status]) { Tag = m.Path, ToolTipText = string.Join(", ", m.Compatible) };
+            item.ForeColor = !m.Active ? Theme.Muted : fit is ModFit.Outdated or ModFit.Missing ? Theme.Warn : Theme.Text;
+            _mods.Items.Add(item);
+        }
+        _mods.EndUpdate();
+        var active = _modList.Where(m => m.Active).ToList();
+        int bad = active.Count(m => m.FitFor(version) is ModFit.Outdated or ModFit.Missing);
+        _modsNote.Text = _modList.Count == 0 ? T("Модов нет или профиль не выбран", "No mods, or no profile selected")
+            : T($"ETS2 {version ?? "?"} · включено {active.Count} · с вопросами {bad} · не включены {_modList.Count - active.Count}   (двойной щелчок — открыть папку мода)",
+                $"ETS2 {version ?? "?"} · active {active.Count} · with issues {bad} · not active {_modList.Count - active.Count}   (double-click opens the mod's folder)");
     }
 
     void RenderStats()
     {
         var s = _stats;
-        _chart.Data = s?.Days.Select(x => (x.Day, _cur.Convert(x.Net))).ToList() ?? [];
+        _chart.Data = _historyChart.Data = s?.Days.Select(x => (x.Day, _cur.Convert(x.Net))).ToList() ?? [];
+        _driverChart.Data = s?.Drivers.Select(x => (DriverName(x.Driver), _cur.Convert(x.Net))).ToList() ?? [];
         _statDrivers.BeginUpdate();
         _statDrivers.Items.Clear();
         if (s != null)
@@ -1025,10 +1287,10 @@ sealed class MainForm : Form
         if (MessageBox.Show(this, T(
                 $"Создать локальную копию «{ProfileSync.Prefix}{p.Name}» и работать с ней?\n\n" +
                 $"«{p.Name}» остаётся как есть, программа его не меняет. Офлайн-прогресс копится в «{ProfileSync.Prefix}{p.Name}»; " +
-                $"в любой момент его можно вернуть в «{p.Name}» (кнопка «⇄ {p.Name}»), чтобы играть дальше без программы.",
+                $"в любой момент его можно вернуть в «{p.Name}» (ссылка «Оригинал: {p.Name}»), чтобы играть дальше без программы.",
                 $"Create a local copy \"{ProfileSync.Prefix}{p.Name}\" and work with it?\n\n" +
                 $"\"{p.Name}\" stays as it is; the app does not change it. Offline progress builds up in \"{ProfileSync.Prefix}{p.Name}\", " +
-                $"and you can move it back to \"{p.Name}\" at any time (the \"⇄ {p.Name}\" link) to keep playing without the app."),
+                $"and you can move it back to \"{p.Name}\" at any time (the \"Original: {p.Name}\" link) to keep playing without the app."),
                 T("Копия профиля", "Profile copy"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (_busy) return;
         _busy = true;

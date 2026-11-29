@@ -27,6 +27,8 @@ public sealed record LauncherState(
         Period == null || Base == null ? null : Period.StartedUtc.AddMinutes(virtualMinute - Base.GameTime).ToLocalTime();
 }
 
+public sealed record ForecastPoint(int Days, SimResult Sim, long Balance, bool Capped);
+
 public sealed record BackupInfo(string Path, DateTime Created, bool Full, long Size, IReadOnlyList<string> Slots);
 
 public sealed record SyncReport(string Slot, long MoneyBefore, long MoneyAfter, IReadOnlyList<string> Lines, string Backup);
@@ -55,7 +57,34 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
     public GameDefs Defs => _defs ??= GameDefs.Load();
 
     // a Steam Cloud profile keeps config.cfg next to its saves in Steam's folder
-    public Currency CurrencyOf(ProfileInfo p) => Defs.CurrencyAt(ProfileSettings.Read(SavesOf(p) ?? p.Dir).CurrencyIndex);
+    // g_currency is an index into the currency list of economy_data.sii, and a map mod can replace that file with a
+    // longer list (ProMods The Great Steppe does): the index then has to be read against the mod's list
+    public Currency CurrencyOf(ProfileInfo p)
+    {
+        var dir = SavesOf(p) ?? p.Dir;
+        var list = CurrenciesOf(dir);
+        int i = ProfileSettings.Read(dir).CurrencyIndex;
+        return i >= 0 && i < list.Count ? list[i] : Currency.Euro;
+    }
+
+    (string Key, IReadOnlyList<Currency> List)? _currencies;
+
+    IReadOnlyList<Currency> CurrenciesOf(string profileDir)
+    {
+        var sii = Path.Combine(profileDir, "profile.sii");
+        // the game rewrites profile.sii whenever the active mods change
+        var key = profileDir + "|" + (File.Exists(sii) ? File.GetLastWriteTimeUtc(sii).Ticks : 0);
+        if (_currencies is { } c && c.Key == key) return c.List;
+        IReadOnlyList<Currency> list = Defs.Currencies;
+        try
+        {
+            if (Mods.EconomyData(Mods.Read(profileDir, _docs), GameCompat.GameVersion(_docs)) is { } eco && Currency.Parse(eco) is { Count: > 0 } fromMod)
+                list = fromMod;
+        }
+        catch (IOException) { }
+        _currencies = (key, list);
+        return list;
+    }
 
     public void UseLanguageOf(ProfileInfo p)
     {
@@ -197,6 +226,25 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         var sim = OfflineSim.Run(snap, market, econ, elapsed, $"{period.Id}:{period.BaseHash}", settings.Policy);
         var advice = Advisor.For(snap, sim, snap.Money + sim.MoneyChange, CurrencyOf(profile), Defs.CityName);
         return new LauncherState(profile, b, period, sim, elapsed, false, warnings, null, snap.Money, advice, compat, syncLoaded);
+    }
+
+    public string GameDocs => _docs;
+
+    public IReadOnlyList<ModInfo> ModsOf(ProfileInfo p) => Mods.Read(SavesOf(p) ?? p.Dir, _docs);
+
+    // what the company does if the game stays closed for more days: the same simulation, run further on;
+    // the offline cap applies as it would to a real sync
+    public IReadOnlyList<ForecastPoint> Forecast(LauncherState st, IReadOnlyList<int> days)
+    {
+        if (st.Base == null || st.Period == null || st.Sim == null || st.GameRunning) return [];
+        var (_, snap, market, econ) = Load(st.Base.GamePath, st.Base.Hash);
+        long cap = settings.MaxOfflineDays * 1440L;
+        return days.Select(d =>
+        {
+            long minutes = st.ElapsedMinutes + d * 1440L;
+            var sim = d == 0 ? st.Sim : OfflineSim.Run(snap, market, econ, Math.Min(minutes, cap), $"{st.Period.Id}:{st.Period.BaseHash}", settings.Policy);
+            return new ForecastPoint(d, sim, st.BaseMoney + sim.MoneyChange, minutes > cap);
+        }).ToList();
     }
 
     public int CalibratedOn(LauncherState st) => st.Base == null ? 0 : Load(st.Base.GamePath, st.Base.Hash).Econ.History.Count;
