@@ -3,6 +3,15 @@
 All notable changes to OCS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1-beta] — 2026-11-30
+
+### Fixed
+- ADR: a driver's `adr` in the save is a bit mask of the unlocked ADR classes, not the rank. OCS read and wrote it as the
+  rank, so a sync with a driver who has three or more ADR classes was refused, and an offline ADR gain was written as
+  the wrong classes (rank 4 as `4`, which the game reads as class 3 only). ADR is now read as the number of classes and
+  written as their mask; values that earlier versions wrote wrong are repaired at the next sync
+  ([#1](https://github.com/nrksu1tan/ets2-ocs/issues/1)).
+
 ## [0.3.0-beta] — 2026-11-30
 
 ### Changed

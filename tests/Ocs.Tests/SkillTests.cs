@@ -14,10 +14,89 @@ public class SkillTests
         Assert.Equal(9, snap.Drivers.Count);
         foreach (var d in snap.Drivers)
         {
-            var s = DriverSkills.From(d.AllFields);
+            var s = DriverSkills.From(d.AllFields, Rules);
             int points = DriverSkills.All.Sum(k => s[k]);
             Assert.True(s.Level(Rules) == points, $"{d.Id}: level {s.Level(Rules)} vs {points} skill points (xp {s.Xp})");
         }
+    }
+
+    [SamplesFact]
+    public void Adr_is_a_class_mask_in_every_driver_of_the_save_hire_pool_included()
+    {
+        var doc = SaveSnapshot.Load(Samples.Game("autosave")).Doc;
+        var units = doc.OfType("driver_ai").ToList();
+        Assert.Contains(units, u => u.Get("adr") == "3");
+        foreach (var u in units)
+        {
+            var s = DriverSkills.From(u.Fields.Where(f => !f.IsArray).ToDictionary(f => f.Name, f => f.Value), Rules);
+            Assert.True(s.Level(Rules) == DriverSkills.All.Sum(k => s[k]), $"{u.Id}: adr {u.Get("adr")}, level {s.Level(Rules)}");
+            Assert.Equal(int.Parse(u.Get("adr")), DriverSkills.AdrMask(int.Parse(u.Get("adr")), s.Adr));
+        }
+    }
+
+    [Fact]
+    public void Adr_reads_as_the_number_of_classes_and_writes_as_their_mask()
+    {
+        DriverSkills Read(int adr, int longDist, int level) => DriverSkills.From(new Dictionary<string, string>
+        {
+            ["adr"] = adr.ToString(), ["long_dist"] = longDist.ToString(), ["experience_points"] = XpOfLevel(level).ToString(),
+        }, Rules);
+        Assert.Equal(3, Read(7, 0, 3).Adr);
+        Assert.Equal(2, Read(3, 1, 3).Adr);
+        Assert.Equal(1, Read(1, 0, 1).Adr);
+        // written by OCS up to 0.3.0 as the rank: the level only adds up that way
+        Assert.Equal(4, Read(4, 4, 8).Adr);
+        Assert.Equal(2, Read(2, 1, 3).Adr);
+        // the same raw values in a driver whose level adds up as a mask
+        Assert.Equal(1, Read(4, 4, 5).Adr);
+        Assert.Equal(1, Read(2, 0, 1).Adr);
+
+        Assert.Equal(1, DriverSkills.AdrMask(0, 1));
+        Assert.Equal(7, DriverSkills.AdrMask(3, 3));
+        Assert.Equal(15, DriverSkills.AdrMask(7, 4));
+        Assert.Equal(15, DriverSkills.AdrMask(4, 4));
+        Assert.Equal(7, DriverSkills.AdrMask(7, 3));
+        Assert.Equal(63, DriverSkills.AdrMask(31, 6));
+    }
+
+    static long XpOfLevel(int level)
+    {
+        long xp = 0;
+        while (Rules.Level(xp) < level && xp < 10_000_000) xp += 10;
+        Assert.Equal(level, Rules.Level(xp));
+        return xp;
+    }
+
+    [SamplesFact]
+    public void A_driver_with_three_adr_classes_syncs_and_an_adr_gain_is_written_as_a_mask()
+    {
+        var src = SaveSnapshot.Load(Samples.Game("autosave"));
+        var ed = new PayloadEditor(src.Doc);
+        foreach (var d in src.Drivers)
+        {
+            var u = src.Doc.ById(d.Id)!;
+            ed.SetValue(u, "adr", "7");
+            ed.SetValue(u, "training_policy", "3");
+            // keep the level equal to the skill points: ADR rank 3 instead of what the driver had
+            var s = DriverSkills.From(d.AllFields, Rules);
+            int points = DriverSkills.All.Where(k => k != Skill.Adr).Sum(k => s[k]) + 3;
+            ed.SetValue(u, "experience_points", XpOfLevel(points).ToString());
+        }
+        var dir = Directory.CreateTempSubdirectory("ocs-adr-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "game.sii");
+            File.WriteAllBytes(path, ed.Apply());
+            var snap = SaveSnapshot.Load(path);
+            var econ = Economics.Load(snap.Doc, GameDefs.FromCargo([]));
+            Assert.All(snap.Drivers, d => Assert.Equal(3, econ.SkillsOf(d.Id).Adr));
+            var sim = OfflineSim.Run(snap, Market.Load(snap.Doc), econ, 7 * 1440, "adr", NextJobPolicy.Offline);
+            Assert.Contains(sim.Drivers, p => p.SkillsAfter.Adr > 3);
+            var outp = SyncBuilder.Build(snap, sim);
+            foreach (var p in sim.Drivers)
+                Assert.Equal(((1 << p.SkillsAfter.Adr) - 1).ToString(), outp.Document.ById(p.Driver.Id)!.Get("adr"));
+        }
+        finally { dir.Delete(true); }
     }
 
     [Fact]
@@ -74,7 +153,7 @@ public class SkillTests
             foreach (var p in sim.Drivers)
                 foreach (var j in p.Completed.Where(j => !j.Native).Append(p.Current).OfType<OfflineJob>().Where(j => !j.Native))
                 {
-                    var sk = DriverSkills.From(p.Driver.AllFields);
+                    var sk = DriverSkills.From(p.Driver.AllFields, Rules);
                     if (j.Offer.Origin != JobOffer.OverRange)
                         Assert.True(j.Offer.DistanceKm <= econ.MaxKm(p.SkillsAfter) , $"{p.Driver.Id} got {j.Offer.DistanceKm} km");
                     if (sk.LongDist == 6) { all++; if (j.Offer.DistanceKm > 400) longJobs++; }

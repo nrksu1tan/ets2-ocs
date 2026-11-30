@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 
 namespace Ocs.Core;
 
@@ -36,12 +37,30 @@ public sealed record DriverSkills(int Adr, int LongDist, int Valuable, int Urgen
 
     public static string PolicyShort(int policy) => PolicySkill(policy) is { } s ? ShortName(s) : Loc.T("Разностор.", "Balanced");
 
-    public static DriverSkills From(IReadOnlyDictionary<string, string> f)
+    public static DriverSkills From(IReadOnlyDictionary<string, string> f, SkillDefs rules)
     {
         int I(string k) => int.TryParse(f.GetValueOrDefault(k), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
-        return new DriverSkills(I("adr"), I("long_dist"), I("heavy"), I("urgent"), I("fragile"), I("mechanical"),
-            long.TryParse(f.GetValueOrDefault("experience_points"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var xp) ? xp : 0,
-            I("training_policy"));
+        long xp = long.TryParse(f.GetValueOrDefault("experience_points"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) ? x : 0;
+        int ld = I("long_dist"), val = I("heavy"), urg = I("urgent"), frg = I("fragile"), eco = I("mechanical");
+        return new DriverSkills(AdrRank(I("adr"), ld + val + urg + frg + eco, rules.Level(xp)), ld, val, urg, frg, eco, xp, I("training_policy"));
+    }
+
+    // driver_ai.adr is not a rank like the other skills but a bit mask of the unlocked ADR classes
+    // (bit i = the i-th of rank_classes): rank 3 is 7. In the game every level is one skill point, so a driver's
+    // level equals the other skills plus the number of bits. OCS up to 0.3.0 wrote the rank itself (rank 4 as 4);
+    // such a value is recognised because the level only adds up when it is read as a rank.
+    public static int AdrRank(int adr, int otherPoints, int level)
+    {
+        int bits = BitOperations.PopCount((uint)adr);
+        return otherPoints + bits != level && adr is > 1 and <= 6 && otherPoints + adr == level ? adr : bits;
+    }
+
+    // the adr value for a rank: keeps the classes already unlocked and adds the lowest ones still missing
+    public static int AdrMask(int adr, int rank)
+    {
+        int mask = Math.Max(adr, 0);
+        while (BitOperations.PopCount((uint)mask) < rank) mask |= mask + 1;
+        return mask;
     }
 
     public int this[Skill s] => s switch

@@ -93,7 +93,7 @@ public sealed class Economics
         {
             var d = doc.ById(id);
             if (d?.TypeName != "driver_ai") continue;
-            skills[d.Id] = DriverSkills.From(d.Fields.Where(f => !f.IsArray).ToDictionary(f => f.Name, f => f.Value));
+            skills[d.Id] = DriverSkills.From(d.Fields.Where(f => !f.IsArray).ToDictionary(f => f.Name, f => f.Value), (defs ?? GameDefs.Empty).Skills);
             Collect(d.Id, d.Get("profit_log"));
         }
         foreach (var logId in player.GetArray("truck_profit_logs")) Collect(null, logId);

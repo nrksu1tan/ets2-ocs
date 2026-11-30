@@ -282,7 +282,7 @@ static class Experiments
                 checks.Add(($"{pd.Id}: offline deliveries kept in its profit log", plog >= pd.ProfitEntries, $"{plog} >= {pd.ProfitEntries}"));
                 if (pd.Skills != null)
                 {
-                    var now = DriverSkills.From(d.AllFields);
+                    var now = DriverSkills.From(d.AllFields, new SkillDefs());
                     checks.Add(($"{pd.Id}: experience and skills kept", now.Xp >= pd.Xp && DriverSkills.All.Select(k => now[k]).Zip(pd.Skills).All(x => x.First >= x.Second),
                         $"xp {now.Xp} (plan {pd.Xp}), skills {string.Join(",", DriverSkills.All.Select(k => now[k]))} (plan {string.Join(",", pd.Skills)})"));
                 }

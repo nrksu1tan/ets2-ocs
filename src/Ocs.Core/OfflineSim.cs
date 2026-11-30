@@ -83,7 +83,7 @@ public static class OfflineSim
     {
         long v0 = snap.GameTime, vEnd = v0 + elapsed;
         var defs = econ.Defs;
-        var skills0 = DriverSkills.From(d.AllFields);
+        var skills0 = DriverSkills.From(d.AllFields, defs.Skills);
         var skills = skills0;
         var gains = new List<SkillGain>();
         var completed = new List<OfflineJob>();

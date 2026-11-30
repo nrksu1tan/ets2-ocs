@@ -37,6 +37,17 @@ public static class SyncBuilder
             var unit = doc.ById(d.Id)!;
             var job = doc.ById(unit.Get("driver_job")) ?? throw new InvalidDataException($"{d.Id} has no job_info unit");
 
+            // adr is written as the mask of ADR classes; this also repairs a rank written by OCS up to 0.3.0
+            int adr = int.Parse(unit.Get("adr"), CultureInfo.InvariantCulture);
+            int adrAfter = DriverSkills.AdrMask(adr, p.SkillsAfter.Adr);
+            if (adrAfter != adr)
+            {
+                ed.SetValue(unit, "adr", S(adrAfter));
+                if (p.SkillsAfter.Adr == p.SkillsBefore.Adr)
+                    summary.Add(Loc.T($"{d.Id}: исправлены классы ADR ({adr} → {adrAfter}), старая версия OCS записала их неверно",
+                        $"{d.Id}: ADR classes repaired ({adr} → {adrAfter}), an older OCS version wrote them wrong"));
+            }
+
             if (p.Outcome is DriverOutcome.NativeInProgress or DriverOutcome.NativeDeliveredByGame)
             {
                 DriverTransfer.Apply(ed, q, p.NativeShift!);
@@ -72,7 +83,7 @@ public static class SyncBuilder
             if (p.XpGained > 0)
             {
                 ed.SetValue(unit, "experience_points", S(p.SkillsAfter.Xp));
-                foreach (var k in DriverSkills.All.Where(k => p.SkillsAfter[k] != p.SkillsBefore[k]))
+                foreach (var k in DriverSkills.All.Where(k => k != Skill.Adr && p.SkillsAfter[k] != p.SkillsBefore[k]))
                     ed.SetValue(unit, DriverSkills.Field(k), S(p.SkillsAfter[k]));
                 int level = p.SkillsBefore.Level(SkillDefsFor(sim));
                 foreach (var g in p.Gains)
@@ -183,8 +194,12 @@ public static class SyncBuilder
             if (p.Outcome == DriverOutcome.NewJobInProgress && evs.Count(e => e!.Get("param") == "4") != 1)
                 throw new InvalidDataException($"{u.Id}: new job must have exactly one delivery event");
             foreach (var k in DriverSkills.All)
-                if (int.Parse(u.Get(DriverSkills.Field(k)), CultureInfo.InvariantCulture) is < 0 or > 6)
+            {
+                int v = int.Parse(u.Get(DriverSkills.Field(k)), CultureInfo.InvariantCulture);
+                // adr holds one bit per ADR class (6 classes), the other skills a rank 0..6
+                if (v < 0 || v > (k == Skill.Adr ? (1 << 6) - 1 : 6))
                     throw new InvalidDataException($"{u.Id}: skill {k} out of range");
+            }
         }
     }
 }
