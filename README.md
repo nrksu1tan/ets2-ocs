@@ -2,10 +2,10 @@
   <img src="docs/assets/logo.svg" width="112" alt="OCS logo">
 </p>
 
-<h1 align="center">OCS — Offline Company Simulation</h1>
+<h1 align="center">OCS — Offline Company for Euro Truck Simulator 2</h1>
 
 <p align="center">
-  <b>Your hired drivers in Euro Truck Simulator 2 keep working while the game is closed.</b><br>
+  <b>Your ETS2 hired drivers keep driving and earning money while the game is closed.</b><br>
   One real hour is one hour on the road. When you come back, you continue from a normal save.
 </p>
 
@@ -35,10 +35,12 @@
 
 ## Why
 
-In ETS2 your company only lives while the game runs. Close the game and every truck stops in the middle of the road.
-OCS keeps the company running in real time while you are away — a driver who was on the way keeps driving, rests
-when the rules say so, delivers and takes the next job from the game's own freight market — and then writes the
-result into a new save **in the game's own format**. Load it and the game carries on as if it had been running.
+In Euro Truck Simulator 2 your company only lives while the game runs. Close the game and every hired driver stops
+in the middle of the road: no deliveries, no money, no experience until you start the game again.
+OCS is a free, open-source Windows tool (not a mod file) that keeps the company running in real time while you are
+away. A driver who was on the way keeps driving, rests when the rules say so, delivers and takes the next job from the
+game's own freight market. Then OCS writes the result into a new save **in the game's own format**. Load it and the
+game carries on as if it had been running.
 
 ## Features
 
@@ -174,6 +176,21 @@ in the game. The details and the evidence: [docs/how-it-works.md](docs/how-it-wo
 ## FAQ
 
 <details>
+<summary><b>Do hired drivers work in ETS2 when the game is closed?</b></summary>
+
+Not in the game itself: while ETS2 is closed, time stands still for your company. With OCS they do. Each driver keeps
+driving, rests, delivers and takes new jobs in real time, and the money, XP and deliveries are in your save when you
+come back.
+</details>
+
+<details>
+<summary><b>Is it a mod? How do I install it?</b></summary>
+
+It is a separate program, not a mod: nothing goes into the `mod` folder, the mod manager or Steam Workshop. Unzip it,
+run `OCS.exe`, pick your profile. It reads your saves and writes one save of its own while the game is closed.
+</details>
+
+<details>
 <summary><b>Is this a cheat?</b></summary>
 
 No more than leaving the game running overnight. Drivers follow the game's own rules for jobs, driving time, rest,
@@ -183,10 +200,12 @@ skills and pay; the company pays wages, fuel, maintenance, cargo damage and loan
 <details>
 <summary><b>Does it work with mods?</b></summary>
 
-It was tested on a profile with 30+ mods: trucks, sounds, graphics, traffic and map mods. Economy mods are fine: pay
+Yes, including map mods such as ProMods. It was tested on a profile with 30+ mods: trucks, sounds, graphics, traffic
+and map mods. Economy mods are fine: pay
 is calibrated on what the game actually paid your drivers. Drivers only use routes that appear in your save's market
 and logs, so map mods work through the same data. When a map mod replaces the game's currency list, OCS reads the
-currency from the mod. The Mods tab shows which mods the profile uses, in load order, and flags those made for
+currency from the mod. The map tab shows the base game and the map DLCs only, so jobs into map-mod cities are not
+drawn there. The Mods tab shows which mods the profile uses, in load order, and flags those made for
 another game version.
 </details>
 
