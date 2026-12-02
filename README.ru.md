@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshot-main.ru.png" alt="Главное окно OCS: водители в пути, офлайн-рейсы и оплата" width="900">
+  <img src="docs/assets/screenshot-main.ru.png" alt="Главное окно OCS: водители в пути и карта, где каждый рейс нарисован по дорогам игры цветом водителя" width="900">
 </p>
 
 ## Зачем

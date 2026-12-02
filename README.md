@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshot-main.png" alt="OCS main window: drivers on the road, offline jobs and their pay" width="900">
+  <img src="docs/assets/screenshot-main.png" alt="OCS main window: drivers on the road, and the map with every job drawn along the game's roads in the driver's colour" width="900">
 </p>
 
 ## Why
