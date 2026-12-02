@@ -37,7 +37,7 @@ sealed class ProfileLinkForm : Form
 
         var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(16) };
         var sides = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 0, 0, 12) };
-        sides.Controls.Add(Caption(T($"{original.Name} — основа", $"{original.Name} — the original")), 0, 0);
+        sides.Controls.Add(Caption(T($"{original.Name} — оригинал", $"{original.Name} — the original")), 0, 0);
         sides.Controls.Add(Caption(T($"{copy.Name} — с ним работает OCS", $"{copy.Name} — OCS works with it")), 1, 0);
         sides.Controls.Add(_origInfo, 0, 1);
         sides.Controls.Add(_copyInfo, 1, 1);
@@ -46,25 +46,25 @@ sealed class ProfileLinkForm : Form
         _back.Text = T($"Вернуть прогресс в «{original.Name}»", $"Move progress back to \"{original.Name}\"");
         _back.Click += async (_, _) => await HandBack();
         _backNote.Text = T(
-            $"Чтобы дальше играть в «{original.Name}» без программы. Сначала делается полная копия «{original.Name}», потом туда добавляется одно " +
-            $"сохранение «Из OCS» (слот {ProfileSync.BackSlot}); остальные сохранения «{original.Name}» не меняются.",
-            $"To keep playing \"{original.Name}\" without the app. A full backup of \"{original.Name}\" is taken first, then one save \"From OCS\" " +
-            $"(slot {ProfileSync.BackSlot}) is added to it; its other saves are not changed.");
+            $"Чтобы дальше играть в «{original.Name}» без OCS. Сначала делается полная копия «{original.Name}», потом туда добавляется одно " +
+            $"сохранение «Из OCS»; остальные сохранения «{original.Name}» не меняются.",
+            $"To keep playing \"{original.Name}\" without OCS. A full backup of \"{original.Name}\" is taken first, then one save \"From OCS\" " +
+            "is added to it; its other saves are not changed.");
         flow.Controls.Add(_back);
         if (state is { CanSync: true })
         {
-            _syncFirst.Text = T($"Сначала досчитать офлайн ({LauncherService.FormatSpan(state.ElapsedMinutes)})",
-                                $"Apply the offline time first ({LauncherService.FormatSpan(state.ElapsedMinutes)})");
+            _syncFirst.Text = T($"Сначала синхронизировать (офлайн {LauncherService.FormatSpan(state.ElapsedMinutes)})",
+                                $"Sync first ({LauncherService.FormatSpan(state.ElapsedMinutes)} offline)");
             flow.Controls.Add(_syncFirst);
         }
         flow.Controls.Add(_backNote);
 
-        _take.Text = T($"Забрать прогресс из «{original.Name}»", $"Take the progress of \"{original.Name}\"");
+        _take.Text = T($"Забрать прогресс из «{original.Name}»", $"Take progress from \"{original.Name}\"");
         _take.Click += async (_, _) => await Take();
         _takeNote.Text = T(
-            $"Если вы играли в «{original.Name}» без программы: его последнее сохранение становится основой «{copy.Name}», " +
-            "офлайн считается с момента, когда вы в него играли. Перед этим делается копия «" + copy.Name + "».",
-            $"If you played \"{original.Name}\" without the app: its newest save becomes the base of \"{copy.Name}\", " +
+            $"Если вы играли в «{original.Name}» без OCS: «{copy.Name}» продолжит с его последнего сохранения, " +
+            $"а офлайн будет считаться с момента, когда вы в него играли. Перед этим делается копия «{copy.Name}».",
+            $"If you played \"{original.Name}\" without OCS: \"{copy.Name}\" continues from its newest save, " +
             $"and offline time counts from when you last played it. \"{copy.Name}\" is backed up first.");
         flow.Controls.Add(_take);
         flow.Controls.Add(_takeNote);
@@ -103,10 +103,10 @@ sealed class ProfileLinkForm : Form
             _backNote.ForeColor = Theme.Warn;
             _backNote.Size = new Size(620, 64);
             _backNote.Text = T(
-                $"«{_original.Name}» в Steam Cloud — туда программа не пишет: Steam может затереть такие файлы. В игре: Профиль → Редактировать " +
-                $"«{_original.Name}» → снять «Использовать Steam Cloud», выйти из игры и нажать кнопку снова. Потом галочку можно вернуть — игра сама зальёт профиль в облако.",
-                $"\"{_original.Name}\" is in Steam Cloud, and the app does not write there: Steam may overwrite such files. In the game: Profile → Edit " +
-                $"\"{_original.Name}\" → untick \"Use Steam Cloud\", quit the game and press the button again. You can tick it again afterwards — the game uploads the profile.");
+                $"«{_original.Name}» в Steam Cloud, туда OCS не пишет: Steam может затереть такие файлы. В игре: Профиль → Редактировать " +
+                $"«{_original.Name}» → снять «Использовать Steam Cloud», выйти из игры и открыть это окно снова. Потом галочку можно вернуть, игра сама зальёт профиль в облако.",
+                $"\"{_original.Name}\" is in Steam Cloud, and OCS does not write there: Steam may overwrite such files. In the game: Profile → Edit " +
+                $"\"{_original.Name}\" → untick \"Use Steam Cloud\", quit the game and open this window again. You can tick it again afterwards; the game uploads the profile.");
         }
     }
 
@@ -141,8 +141,11 @@ sealed class ProfileLinkForm : Form
 
     Task Take()
     {
-        if (MessageBox.Show(this, T($"Сделать последнее сохранение «{_original.Name}» основой «{_copy.Name}»?", $"Make the newest save of \"{_original.Name}\" the base of \"{_copy.Name}\"?"),
-                Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return Task.CompletedTask;
+        if (MessageBox.Show(this, T($"Продолжить «{_copy.Name}» с последнего сохранения «{_original.Name}»?\n\n" +
+                                    $"Офлайн-прогресс «{_copy.Name}», который ещё не записан синхронизацией, пропадёт. Перед этим делается копия «{_copy.Name}».",
+                                    $"Continue \"{_copy.Name}\" from the newest save of \"{_original.Name}\"?\n\n" +
+                                    $"Offline progress in \"{_copy.Name}\" that no sync has written yet is dropped. \"{_copy.Name}\" is backed up first."),
+                Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return Task.CompletedTask;
         return Run(() => _svc.TakeFromOriginal(_copy),
             T($"Готово. «{_copy.Name}» продолжает с последнего сохранения «{_original.Name}».", $"Done. \"{_copy.Name}\" continues from the newest save of \"{_original.Name}\"."));
     }

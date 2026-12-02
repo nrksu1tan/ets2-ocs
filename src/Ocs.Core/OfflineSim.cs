@@ -190,7 +190,8 @@ public static class OfflineSim
                 if (next == long.MaxValue)
                 {
                     done(Plan(outcome, null, null, city, DriverPhase.Idle, used,
-                        Loc.T($"нет подходящих заказов в {city}", $"no suitable jobs in {city}"), noJobs: true));
+                        Loc.T($"нет подходящих заказов в {defs.CityName(city)}, ждёт запуска игры",
+                              $"no suitable jobs in {defs.CityName(city)}, waits until you start the game"), noJobs: true));
                     yield break;
                 }
                 t = Math.Max(next, t + 1);
@@ -250,7 +251,7 @@ public static class OfflineSim
 
     static string? WhyCannotWork(SaveSnapshot snap, DriverSnapshot d)
     {
-        if (d.UndrivableTimer is not ("0" or "")) return Loc.T("грузовик не на ходу", "truck not drivable");
+        if (d.UndrivableTimer is not ("0" or "")) return Loc.T("грузовик сломан", "the truck is broken");
         var garage = snap.Doc.ById(d.Garage);
         if (garage == null) return Loc.T("нет гаража", "no garage");
         int slot = Array.IndexOf(garage.GetArray("drivers"), d.Id);

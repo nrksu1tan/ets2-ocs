@@ -10,6 +10,9 @@ public static class SyncBuilder
 
     static string S(long v) => v.ToString(CultureInfo.InvariantCulture);
 
+    // "driver.108" → "Driver #108", the way the app names a driver without a custom name
+    static string Who(string driverId) => Loc.T("Водитель №", "Driver #") + driverId.Replace("driver.", "");
+
     public static Output Build(SaveSnapshot snap, SimResult sim, Func<long, string>? money = null, GameDefs? names = null)
     {
         money ??= v => Currency.Euro.Format(v);
@@ -44,16 +47,17 @@ public static class SyncBuilder
             {
                 ed.SetValue(unit, "adr", S(adrAfter));
                 if (p.SkillsAfter.Adr == p.SkillsBefore.Adr)
-                    summary.Add(Loc.T($"{d.Id}: исправлены классы ADR ({adr} → {adrAfter}), старая версия OCS записала их неверно",
-                        $"{d.Id}: ADR classes repaired ({adr} → {adrAfter}), an older OCS version wrote them wrong"));
+                    summary.Add(Loc.T($"{Who(d.Id)}: исправлены классы ADR, неверно записанные старой версией OCS",
+                        $"{Who(d.Id)}: ADR classes fixed (an older OCS version wrote them wrong)"));
             }
 
             if (p.Outcome is DriverOutcome.NativeInProgress or DriverOutcome.NativeDeliveredByGame)
             {
                 DriverTransfer.Apply(ed, q, p.NativeShift!);
                 summary.Add(p.Outcome == DriverOutcome.NativeInProgress
-                    ? Loc.T($"{d.Id}: рейс {Route(p.Current!.Offer)} продолжается, сдвиг {elapsed} мин", $"{d.Id}: job {Route(p.Current!.Offer)} continues, shifted {elapsed} min")
-                    : Loc.T($"{d.Id}: рейс {Route(p.Completed[0].Offer)} доставлен офлайн, оплатит игра", $"{d.Id}: job {Route(p.Completed[0].Offer)} delivered offline, the game pays it"));
+                    ? Loc.T($"{Who(d.Id)}: рейс {Route(p.Current!.Offer)} продолжается (+{LauncherService.FormatSpan(elapsed)} офлайн)",
+                            $"{Who(d.Id)}: job {Route(p.Current!.Offer)} continues (+{LauncherService.FormatSpan(elapsed)} offline)")
+                    : Loc.T($"{Who(d.Id)}: рейс {Route(p.Completed[0].Offer)} доставлен офлайн, оплатит игра", $"{Who(d.Id)}: job {Route(p.Completed[0].Offer)} delivered offline, the game pays it"));
                 continue;
             }
             if (p.Outcome == DriverOutcome.Unchanged) continue;
@@ -64,13 +68,13 @@ public static class SyncBuilder
                 moneyAdd += c.Pay.Net;
                 if (c.Empty)
                 {
-                    summary.Add(Loc.T($"{d.Id}: обратного заказа не было, вернулся порожняком {CityOf(c.Offer.SourceCity)} → {CityOf(c.Offer.TargetCity)} {c.Offer.DistanceKm} км, топливо {money(c.Pay.Fuel)}",
-                        $"{d.Id}: no return job, drove home empty {CityOf(c.Offer.SourceCity)} → {CityOf(c.Offer.TargetCity)} {c.Offer.DistanceKm} km, fuel {money(c.Pay.Fuel)}"));
+                    summary.Add(Loc.T($"{Who(d.Id)}: обратного заказа не было, вернулся порожняком {CityOf(c.Offer.SourceCity)} → {CityOf(c.Offer.TargetCity)} {c.Offer.DistanceKm} км, топливо {money(c.Pay.Fuel)}",
+                        $"{Who(d.Id)}: no return job, drove home empty {CityOf(c.Offer.SourceCity)} → {CityOf(c.Offer.TargetCity)} {c.Offer.DistanceKm} km, fuel {money(c.Pay.Fuel)}"));
                     continue;
                 }
                 string dmg = c.DamagePct > 0 ? Loc.T($", груз повреждён {c.DamagePct:0.#} %", $", cargo damage {c.DamagePct:0.#} %") : "";
-                summary.Add(Loc.T($"{d.Id}: доставлен {Route(c.Offer)} {c.Offer.DistanceKm} км, чистыми {money(c.Pay.Net)} (оценка{dmg}), опыт +{c.Xp:N0}",
-                    $"{d.Id}: delivered {Route(c.Offer)} {c.Offer.DistanceKm} km, net {money(c.Pay.Net)} (estimate{dmg}), XP +{c.Xp:N0}"));
+                summary.Add(Loc.T($"{Who(d.Id)}: доставлен {Route(c.Offer)} {c.Offer.DistanceKm} км, чистыми {money(c.Pay.Net)} (оценка{dmg}), опыт +{c.Xp:N0}",
+                    $"{Who(d.Id)}: delivered {Route(c.Offer)} {c.Offer.DistanceKm} km, net {money(c.Pay.Net)} (estimate{dmg}), XP +{c.Xp:N0}"));
             }
             int km = p.Completed.Sum(c => c.Offer.DistanceKm);
             if (km > 0 && logs.TruckOf(d.Id) is { } truck)
@@ -78,7 +82,7 @@ public static class SyncBuilder
                 // the game adds a delivered job's distance to both counters at delivery
                 foreach (var f in new[] { "odometer", "integrity_odometer" })
                     if (truck[f] != null) ed.SetValue(truck, f, S(truck.GetLong(f) + km));
-                summary.Add(Loc.T($"{d.Id}: пробег грузовика +{km:N0} км", $"{d.Id}: truck odometer +{km:N0} km"));
+                summary.Add(Loc.T($"{Who(d.Id)}: пробег грузовика +{km:N0} км", $"{Who(d.Id)}: truck odometer +{km:N0} km"));
             }
             if (p.XpGained > 0)
             {
@@ -87,8 +91,8 @@ public static class SyncBuilder
                     ed.SetValue(unit, DriverSkills.Field(k), S(p.SkillsAfter[k]));
                 int level = p.SkillsBefore.Level(SkillDefsFor(sim));
                 foreach (var g in p.Gains)
-                    summary.Add(Loc.T($"{d.Id}: новый уровень {++level}, навык «{DriverSkills.Name(g.Skill)}» → {g.NewRank}",
-                        $"{d.Id}: level {level}, skill \"{DriverSkills.Name(g.Skill)}\" → {g.NewRank}"));
+                    summary.Add(Loc.T($"{Who(d.Id)}: новый уровень {++level}, навык «{DriverSkills.Name(g.Skill)}» → {g.NewRank}",
+                        $"{Who(d.Id)}: new level {level}, skill \"{DriverSkills.Name(g.Skill)}\" → {g.NewRank}"));
             }
 
             var existing = d.Events.Select(e => e.EventId).ToList();
@@ -114,10 +118,11 @@ public static class SyncBuilder
                 ed.SetValue(unit, "on_duty_timer", S(st.OnDuty));
                 ed.SetValue(unit, "current_city", o.SourceCity);
                 wanted = st.Pending.Select(e => (e.Time - elapsed, e.Param)).ToList();
-                summary.Add(Loc.T($"{d.Id}: новый рейс {Route(o)} {o.DistanceKm} км, {(st.Phase == DriverPhase.Resting ? "отдыхает" : "в пути")}, " +
-                                  $"выполнено {cur.Schedule.Progress(sim.VirtualNow):P0}, доставка через {cur.Schedule.End - sim.VirtualNow} мин",
-                                  $"{d.Id}: new job {Route(o)} {o.DistanceKm} km, {(st.Phase == DriverPhase.Resting ? "resting" : "driving")}, " +
-                                  $"{cur.Schedule.Progress(sim.VirtualNow):P0} done, delivery in {cur.Schedule.End - sim.VirtualNow} min"));
+                var left = LauncherService.FormatSpan(Math.Max(0, cur.Schedule.End - sim.VirtualNow));
+                summary.Add(Loc.T($"{Who(d.Id)}: новый рейс {Route(o)} {o.DistanceKm} км, {(st.Phase == DriverPhase.Resting ? "отдыхает" : "в пути")}, " +
+                                  $"выполнено {cur.Schedule.Progress(sim.VirtualNow):P0}, доставка через {left}",
+                                  $"{Who(d.Id)}: new job {Route(o)} {o.DistanceKm} km, {(st.Phase == DriverPhase.Resting ? "resting" : "driving")}, " +
+                                  $"{cur.Schedule.Progress(sim.VirtualNow):P0} done, delivery in {left}"));
             }
             else
             {
@@ -130,7 +135,7 @@ public static class SyncBuilder
                 ed.SetValue(unit, "on_duty_timer", S(Math.Max(0, p.OnDutyAtEnd)));
                 ed.SetValue(unit, "current_city", p.CityAtEnd);
                 wanted = [(now + 5, 3)];
-                summary.Add(Loc.T($"{d.Id}: свободен в {CityOf(p.CityAtEnd)} ({p.Note})", $"{d.Id}: idle in {CityOf(p.CityAtEnd)} ({p.Note})"));
+                summary.Add(Loc.T($"{Who(d.Id)}: свободен в {CityOf(p.CityAtEnd)} ({p.Note})", $"{Who(d.Id)}: idle in {CityOf(p.CityAtEnd)} ({p.Note})"));
             }
 
             for (int i = 0; i < wanted.Count; i++)

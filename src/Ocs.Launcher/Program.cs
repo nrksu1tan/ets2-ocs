@@ -20,7 +20,7 @@ static class Program
             (string.IsNullOrEmpty(data) ? "" : "-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(data.ToLowerInvariant())))[..12]));
         if (!single.WaitOne(args.Contains("--restart") ? 15000 : 0))
         {
-            MessageBox.Show(Loc.T("Лаунчер уже запущен (значок в трее).", "The launcher is already running (tray icon)."), "OCS",
+            MessageBox.Show(Loc.T("OCS уже запущен (значок в трее).", "OCS is already running (tray icon)."), "OCS",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }

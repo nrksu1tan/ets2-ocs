@@ -16,6 +16,7 @@ static class Commands
                 case "stats": Stats(args[1]); return 0;
                 case "mods": ModsCmd(args[1]); return 0;
                 case "modinfo": ModInfoCmd(args[1], args.Contains("--files")); return 0;
+                case "map": MapCmd(args[1..]); return 0;
                 case "dump": Dump(args[1], args.Length > 2 ? args[2] : null); return 0;
                 case "drivers": Drivers(args[1]); return 0;
                 case "timeline": Timeline(args[1..]); return 0;
@@ -60,12 +61,41 @@ static class Commands
           ocs unwrap   <file.sii> [out]             decrypt ScsC container
           ocs mods     <profile dir>                active mods and the game versions they are made for
           ocs modinfo  <mod.scs|folder> [--files]   a mod's manifest, description and contents
+          ocs map      [from to] [--fresh]          the game's road map: size, and the way between two cities or "company.city" yards
         Writes (only into a marked local test profile, only while ETS2 is closed):
           ocs make-test-profile <cloud profile dir> [name]   clone a profile into profiles\<hex(name)>
           ocs plan <test profile dir> [--format text|bsii|scsc]   show experiments without writing
           ocs exp  <test profile dir> [--format text|bsii|scsc]   write experiment save slots
           ocs verify <test profile dir> <E0b..E6> [--slot name]   compare the newest game save to the prediction
         """);
+
+    static void MapCmd(string[] args)
+    {
+        var game = Ocs.Core.GameDefs.FindGameDir() ?? throw new DirectoryNotFoundException("ETS2 not found");
+        var cacheDir = Path.GetDirectoryName(Ocs.Core.Store.DefaultPath)!;
+        if (args.Contains("--fresh")) File.Delete(Ocs.Core.GameMapReader.CachePath(game, cacheDir));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int shown = -1;
+        var map = Ocs.Core.GameMapReader.LoadOrRead(game, cacheDir, (done, all) =>
+        {
+            int pct = done * 100 / all;
+            if (pct / 10 > Interlocked.Exchange(ref shown, Math.Max(shown, pct / 10))) Console.WriteLine($"  reading sectors {pct}%");
+        }) ?? throw new InvalidDataException("no map in the game's archives");
+        Console.WriteLine($"{map.NodeCount} junctions, {map.EdgeCount} edges ({map.EdgeKind.Count(k => k == Ocs.Core.MapEdgeKind.Ferry)} ferry lines), " +
+                          $"{map.Points.Length / 2} points, {map.Cities.Count} cities, {map.Anchors.Count - map.Anchors.Keys.Count(map.Cities.ContainsKey)} company yards; {sw.Elapsed.TotalSeconds:F1} s");
+        Console.WriteLine($"cities off the road network: {string.Join(", ", map.Cities.Keys.Where(c => !map.Anchors.ContainsKey(c)).Order())}");
+        var places = args.Where(a => !a.StartsWith("--")).ToArray();
+        if (places.Length < 2) return;
+        (string? Company, string City) Place(string s) => s.Contains('.') ? (s, s.Split('.')[^1]) : (null, s);
+        var (fc, fcity) = Place(places[0]);
+        var (tc, tcity) = Place(places[1]);
+        foreach (bool ferries in new[] { false, true })
+        {
+            sw.Restart();
+            var route = map.Route(fc, fcity, tc, tcity, ferries);
+            Console.WriteLine(route == null ? "no way" : $"{(ferries ? "with ferries" : "by road    ")}: {route.Length * 19 / 1000:F0} km on the map, {route.Count} points, {route.Ferries.Count} ferry legs; {sw.Elapsed.TotalMilliseconds:F0} ms");
+        }
+    }
 
     static void ModsCmd(string profileDir)
     {

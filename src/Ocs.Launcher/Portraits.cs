@@ -107,7 +107,8 @@ static class Portraits
         return _gameDir;
     }
 
-    static Bitmap? Decode(byte[] d)
+    // an uncompressed 32-bit DDS, which is what the game's UI pictures are
+    public static Bitmap? Decode(byte[] d)
     {
         int h = BitConverter.ToInt32(d, 12), w = BitConverter.ToInt32(d, 16);
         int pfFlags = BitConverter.ToInt32(d, 80), bits = BitConverter.ToInt32(d, 88);

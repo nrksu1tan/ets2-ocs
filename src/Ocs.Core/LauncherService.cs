@@ -119,7 +119,7 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         var full = FullBackup(p.Dir, "before-connect");
         File.WriteAllText(Path.Combine(p.Dir, SafeIo.MarkerFile), $"created={DateTime.UtcNow:O}\nconnected_by=launcher\nfull_backup={full}\n");
         store.Log(p.Dir, Loc.T($"Полная копия профиля: {full}", $"Full profile backup: {full}"));
-        store.Log(p.Dir, Loc.T("Профиль подключён к лаунчеру", "Profile connected to the launcher"));
+        store.Log(p.Dir, Loc.T("Профиль подключён к OCS", "Profile connected to OCS"));
     }
 
     public SaveRef? NewestSave(string profileDir)
@@ -161,7 +161,8 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
                 Loc.T($"Профиль в Steam Cloud — OCS в него не пишет. Нажмите «Создать {ProfileSync.Prefix}{profile.Name}» рядом со списком: OCS будет работать с копией, а прогресс можно вернуть в «{profile.Name}» в любой момент.",
                       $"Steam Cloud profile — OCS does not write to it. Press \"Create {ProfileSync.Prefix}{profile.Name}\" next to the list: OCS works with a copy, and the progress can go back to \"{profile.Name}\" at any time."));
         if (!profile.Connected)
-            return new LauncherState(profile, null, null, null, 0, running, warnings, Loc.T("Профиль не подключён.", "Profile is not connected."));
+            return new LauncherState(profile, null, null, null, 0, running, warnings,
+                Loc.T("Профиль не подключён. Нажмите «Подключить профиль» вверху.", "Profile is not connected. Press \"Connect profile\" at the top."));
 
         if (store.Meta(LastSeenKey) is { } seen && DateTime.TryParse(seen, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var lastSeen)
             && nowUtc < lastSeen.ToUniversalTime().AddMinutes(-10))
@@ -171,7 +172,9 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         store.SetMeta(LastSeenKey, nowUtc.ToString("O", CultureInfo.InvariantCulture));
 
         var b = NewestSave(profile.Dir);
-        if (b == null) return new LauncherState(profile, null, null, null, 0, running, warnings, Loc.T("В профиле нет сохранений.", "The profile has no saves."));
+        if (b == null) return new LauncherState(profile, null, null, null, 0, running, warnings,
+            Loc.T("В профиле нет сохранений. Зайдите в него в ETS2 и выйдите в меню, игра сохранится.",
+                  "The profile has no saves. Load it in ETS2 once and quit to the menu so the game saves."));
         if (running)
             return new LauncherState(profile, b, store.OpenPeriod(profile.Dir), null, 0, true, warnings, null);
 
@@ -185,26 +188,33 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
                 if (loaded == applied.ResultSlot)
                 {
                     store.SetMeta(LoadedKey(profile.Dir), "yes");
-                    store.Log(profile.Dir, Loc.T($"Игра загрузила сохранение OCS (слот {loaded}) — офлайн-результат теперь в игре.",
-                        $"The game loaded the OCS save (slot {loaded}) — the offline result is now in your game."));
+                    store.Log(profile.Dir, Loc.T("Игра загрузила сохранение OCS: офлайн-результат теперь в игре.",
+                        "The game loaded the OCS save: the offline result is now in your game."));
                 }
                 else if (loaded != null) store.SetMeta(LoadedKey(profile.Dir), "no");
                 if (loaded != null && loaded != applied.ResultSlot)
-                    warnings.Add(Loc.T($"В игре загружали слот {loaded}, а не синхронизированный {applied.ResultSlot}: офлайн-результат прошлого периода не использован.",
-                        $"The game loaded slot {loaded}, not the synced {applied.ResultSlot}: the previous offline result was not used."));
+                    warnings.Add(Loc.T("В игре загрузили другое сохранение, а не «OCS · офлайн …», поэтому прошлый офлайн-прогресс в игру не попал. " +
+                                       "В следующий раз загружайте «OCS · офлайн …».",
+                        "The game loaded another save, not \"OCS · offline …\", so the last offline progress did not reach the game. " +
+                        "Next time load \"OCS · offline …\"."));
             }
             ResolveChecks(profile.Dir, Load(b.GamePath, b.Hash).Snap, nowUtc);
             period = store.StartPeriod(profile.Dir, b.Slot, b.Hash, b.GameTime, b.WrittenUtc);
-            store.Log(profile.Dir, Loc.T($"Игра закрыта. Новое базовое сохранение: {b.Slot}, игровое время {SaveSnapshot.FormatGameTime(b.GameTime)}. Офлайн с {b.WrittenUtc.ToLocalTime():dd.MM HH:mm}.",
-                $"Game closed. New base save: {b.Slot}, game time {SaveSnapshot.FormatGameTime(b.GameTime)}. Offline since {b.WrittenUtc.ToLocalTime():dd.MM HH:mm}."));
+            store.Log(profile.Dir, Loc.T($"Игра закрыта. Отсчёт идёт от сохранения «{b.Slot}», игровое время {SaveSnapshot.FormatGameTime(b.GameTime)}. Офлайн с {b.WrittenUtc.ToLocalTime():dd.MM HH:mm}.",
+                $"Game closed. Counting from the save \"{b.Slot}\", game time {SaveSnapshot.FormatGameTime(b.GameTime)}. Offline since {b.WrittenUtc.ToLocalTime():dd.MM HH:mm}."));
         }
         if (period.Status == PeriodStatus.Applied)
             return new LauncherState(profile, b, period, null, 0, false, warnings,
-                Loc.T("Этот офлайн-период уже применён. Запустите игру и загрузите синхронизированное сохранение.",
-                      "This offline period is already applied. Start the game and load the synced save."));
+                Loc.T("Офлайн-прогресс уже записан в сохранение «OCS · офлайн …». Запустите игру и загрузите его.",
+                      "The offline progress is already written to \"OCS · offline …\". Start the game and load it."));
 
         long elapsed = (long)Math.Floor((nowUtc - period.StartedUtc).TotalMinutes);
-        if (elapsed < 0) { warnings.Add(Loc.T("Время сохранения в будущем относительно часов ПК — офлайн-время = 0.", "The save is newer than the PC clock — offline time = 0.")); elapsed = 0; }
+        if (elapsed < 0)
+        {
+            warnings.Add(Loc.T("Сохранение новее, чем часы компьютера, поэтому офлайн-время не считается. Проверьте дату и время в Windows.",
+                               "The save is dated later than your PC clock, so no offline time counts. Check the date and time in Windows."));
+            elapsed = 0;
+        }
         long cap = settings.MaxOfflineDays * 1440L;
         if (elapsed > cap) { warnings.Add(Loc.T($"Офлайн дольше {settings.MaxOfflineDays} дн. — учитываются первые {settings.MaxOfflineDays} дн.",
                 $"Offline for more than {settings.MaxOfflineDays} days — only the first {settings.MaxOfflineDays} days count.")); elapsed = cap; }
@@ -221,8 +231,8 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
                       $"The save format has changed (ETS2 {compat.GameVersion ?? "?"}): {string.Join("; ", compat.Problems.Take(3))}. OCS does not write to it — wait for an OCS update."),
                 snap.Money, null, compat, syncLoaded);
         if (!compat.Tested)
-            warnings.Add(Loc.T($"ETS2 {compat.GameVersion ?? "?"} (сохранение v{compat.SaveVersion ?? "?"}) с OCS не проверялась. Все нужные поля на месте; перед первой синхронизацией будет вопрос.",
-                $"ETS2 {compat.GameVersion ?? "?"} (save v{compat.SaveVersion ?? "?"}) has not been tested with OCS. Every field OCS needs is in place; the first sync asks first."));
+            warnings.Add(Loc.T($"ETS2 {compat.GameVersion ?? "?"} (сохранение v{compat.SaveVersion ?? "?"}) ещё не проверялась с OCS. Всё нужное в сохранении на месте; перед первой синхронизацией OCS попросит подтверждение.",
+                $"ETS2 {compat.GameVersion ?? "?"} (save v{compat.SaveVersion ?? "?"}) has not been tested with OCS yet. Everything OCS needs is in the save; you'll be asked to confirm before the first sync."));
         var sim = OfflineSim.Run(snap, market, econ, elapsed, $"{period.Id}:{period.BaseHash}", settings.Policy);
         var advice = Advisor.For(snap, sim, snap.Money + sim.MoneyChange, CurrencyOf(profile), Defs.CityName);
         return new LauncherState(profile, b, period, sim, elapsed, false, warnings, null, snap.Money, advice, compat, syncLoaded);
@@ -273,9 +283,12 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
     SyncReport SyncLocked(LauncherState st, DateTime nowUtc)
     {
         if (store.PeriodByHash(st.Base!.Hash) is not { Status: PeriodStatus.Open })
-            throw new InvalidOperationException(Loc.T("Этот период уже синхронизирован.", "This period is already synced."));
+            throw new InvalidOperationException(Loc.T("Офлайн-прогресс уже записан в сохранение «OCS · офлайн …».",
+                "The offline progress is already written to \"OCS · offline …\"."));
         var fresh = NewestSave(st.Profile.Dir);
-        if (fresh?.Hash != st.Base!.Hash) throw new InvalidOperationException(Loc.T("Сохранение изменилось, обновите состояние.", "The save changed, refresh first."));
+        if (fresh?.Hash != st.Base!.Hash)
+            throw new InvalidOperationException(Loc.T("Пока OCS готовил синхронизацию, игра записала новое сохранение. Подождите пару секунд и нажмите кнопку ещё раз.",
+                "The game wrote a new save while OCS was preparing the sync. Wait a few seconds and press the button again."));
 
         if (st.Compat is { Tested: false } c && store.Meta(CompatKey(c)) != "yes")
             throw new InvalidOperationException(Loc.T($"ETS2 {c.GameVersion} не проверялась с OCS — подтвердите синхронизацию.", $"ETS2 {c.GameVersion} has not been tested with OCS — confirm the sync first."));
@@ -295,8 +308,8 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         store.SetMeta(LoadedKey(st.Profile.Dir), "pending");
         RecordStats(st, sim, output.Document);
         foreach (var l in lines) store.Log(st.Profile.Dir, l, nowUtc);
-        store.Log(st.Profile.Dir, Loc.T($"Записано сохранение «{title}» (слот {SyncSlot}). Резервная копия: {backup}",
-            $"Save \"{title}\" written (slot {SyncSlot}). Backup: {backup}"), nowUtc);
+        store.Log(st.Profile.Dir, Loc.T($"Записано сохранение «{title}». Резервная копия: {backup}",
+            $"Save \"{title}\" written. Backup: {backup}"), nowUtc);
         return new SyncReport(SyncSlot, output.MoneyBefore, output.MoneyAfter, lines, backup);
     }
 
@@ -408,8 +421,8 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
         var backup = FullBackup(original.Dir, "before-handback");
         SafeIo.CopySlot(src.Dir, original.Dir, ProfileSync.BackSlot, Loc.T($"Из OCS · {DateTime.Now:dd.MM HH:mm}", $"From OCS · {DateTime.Now:dd.MM HH:mm}"),
             DateTime.UtcNow, setGameFileTime: true, _docs, checkProcess: false);
-        var text = Loc.T($"Прогресс перенесён в «{original.Name}»: сохранение «Из OCS» (слот {ProfileSync.BackSlot}). Полная копия «{original.Name}» до переноса: {backup}",
-            $"Progress moved to \"{original.Name}\": save \"From OCS\" (slot {ProfileSync.BackSlot}). Full backup of \"{original.Name}\" before that: {backup}");
+        var text = Loc.T($"Прогресс перенесён в «{original.Name}»: сохранение «Из OCS». Полная копия «{original.Name}» до переноса: {backup}",
+            $"Progress moved to \"{original.Name}\": save \"From OCS\". Full backup of \"{original.Name}\" before that: {backup}");
         store.Log(copy.Dir, text);
         store.Log(original.Dir, text);
         return backup;
@@ -539,6 +552,6 @@ public sealed class LauncherService(Store store, LauncherSettings settings, stri
     {
         if (minutes < 60) return Loc.T($"{minutes} мин", $"{minutes} min");
         long d = minutes / 1440, h = minutes % 1440 / 60, m = minutes % 60;
-        return d > 0 ? Loc.T($"{d} д {h} ч {m:00} мин", $"{d} d {h} h {m:00} min") : Loc.T($"{h} ч {m:00} мин", $"{h} h {m:00} min");
+        return d > 0 ? Loc.T($"{d} дн. {h} ч {m:00} мин", $"{d} d {h} h {m:00} min") : Loc.T($"{h} ч {m:00} мин", $"{h} h {m:00} min");
     }
 }

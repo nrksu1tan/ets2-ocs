@@ -1,7 +1,7 @@
 namespace Ocs.Core;
 
-// Real-world latitude/longitude of ETS2 cities, for a schematic map. The game keeps city positions only in its
-// binary map sectors, so the map is drawn from real geography: routes are straight lines, not the game's roads.
+// Real-world latitude/longitude of ETS2 cities, for the schematic map shown until the game's own map has been read
+// (GameMapReader) or when it cannot be read. On the schematic map routes are straight lines, not the game's roads.
 public static class CityCoords
 {
     public static bool TryGet(string city, out (double Lat, double Lon) at) => All.TryGetValue(city, out at);

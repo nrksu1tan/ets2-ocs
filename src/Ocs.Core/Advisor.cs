@@ -20,14 +20,14 @@ public static class Advisor
             var plan = sim?.Drivers.FirstOrDefault(p => p.Driver.Id == d.Id);
             bool working = plan?.Current != null || plan?.EmptyRun != null || d.Job is { Cargo: not "null" };
             if (d.UndrivableTimer is not ("0" or ""))
-                list.Add(new(AdviceKind.TruckBroken, d.Id, Loc.T($"{num}: грузовик не на ходу — водитель простаивает, нужен ремонт",
-                    $"{num}: truck not drivable — the driver is idle, needs repair")));
+                list.Add(new(AdviceKind.TruckBroken, d.Id, Loc.T($"{num}: грузовик сломан, водитель стоит. Почините грузовик в игре.",
+                    $"{num}: the truck is broken, so the driver can't work. Repair it in the game.")));
             else if (!working && HasNoTruck(snap, d))
-                list.Add(new(AdviceKind.NoTruck, d.Id, Loc.T($"{num}: нет грузовика в гараже {city(d.Garage.Replace("garage.", ""))} — водитель простаивает",
-                    $"{num}: no truck in the {city(d.Garage.Replace("garage.", ""))} garage — the driver is idle")));
+                list.Add(new(AdviceKind.NoTruck, d.Id, Loc.T($"{num}: в гараже {city(d.Garage.Replace("garage.", ""))} нет для него грузовика, водитель стоит. Назначьте ему грузовик в игре.",
+                    $"{num}: no truck for him in the {city(d.Garage.Replace("garage.", ""))} garage, so the driver can't work. Assign him a truck in the game.")));
             else if (!working && int.TryParse(d.ReadinessTimer, out var idle) && idle >= LongIdleMinutes)
-                list.Add(new(AdviceKind.LongIdle, d.Id, Loc.T($"{num}: без работы уже {idle / 60} игровых ч",
-                    $"{num}: without work for {idle / 60} game hours")));
+                list.Add(new(AdviceKind.LongIdle, d.Id, Loc.T($"{num}: без работы уже {idle / 60} ч игрового времени",
+                    $"{num}: without work for {idle / 60} hours of game time")));
             if (plan is { NoJobs: true })
                 list.Add(new(AdviceKind.NoJobs, d.Id, Loc.T($"{num}: {plan.Note}", $"{num}: {plan.Note}")));
         }
@@ -35,11 +35,11 @@ public static class Advisor
         long daily = DailyLoanPayment(snap.Doc, snap.GameTime);
         if (daily > 0 && balanceAfter < daily * 2)
             list.Add(new(AdviceKind.Loans, null, Loc.T(
-                $"Платёж по кредитам ≈ {cur.Format(daily)} в игровой день, а на счету будет {cur.Format(balanceAfter)} — может не хватить",
-                $"Loan payments ≈ {cur.Format(daily)} per game day, the balance will be {cur.Format(balanceAfter)} — it may not be enough")));
+                $"Кредиты списывают ≈ {cur.Format(daily)} за игровой день, а после синхронизации на счету будет {cur.Format(balanceAfter)}: это меньше, чем на 2 дня платежей",
+                $"Loans take ≈ {cur.Format(daily)} per game day, and after the sync the balance will be {cur.Format(balanceAfter)}: less than 2 days of payments")));
         var bank = snap.Doc.ById(snap.Doc.OfType("economy").Single().Get("bank"));
         if (bank?.Get("overdraft") == "true")
-            list.Add(new(AdviceKind.Overdraft, null, Loc.T("Счёт в овердрафте", "The account is overdrawn")));
+            list.Add(new(AdviceKind.Overdraft, null, Loc.T("Баланс компании ниже нуля", "The company balance is below zero")));
         return list;
     }
 

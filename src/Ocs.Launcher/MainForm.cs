@@ -41,6 +41,7 @@ sealed class MainForm : Form
     readonly Label _gameStatus = new() { AutoSize = false, Dock = DockStyle.Fill, AutoEllipsis = true, Font = Theme.Base, ForeColor = Theme.HeaderMuted, BackColor = Theme.Header, Padding = new Padding(30, 7, 8, 0) };
     readonly Button _play = Ui.Primary(T("Синхронизировать и запустить ETS2", "Sync and start ETS2"));
     readonly Button _syncOnly = Ui.Ghost(T("Только синхронизировать", "Sync only"));
+    readonly ToolTip _buttonTips = new() { InitialDelay = 300 };
     readonly Button _menuBtn = Ui.Ghost(T("Настройки ▾", "Settings ▾"));
     readonly ContextMenuStrip _settingsMenu = new();
     Color _gameDot = Theme.Idle;
@@ -82,6 +83,8 @@ sealed class MainForm : Form
     readonly TextBox _plan = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = Theme.Mono, BackColor = Theme.Window, ForeColor = Theme.Text };
     readonly ToolStripStatusLabel _status = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted };
     readonly Dictionary<string, DriverView> _views = [];
+    // the colour of each driver on the map: drivers in order of their number, so a colour stays with its driver
+    readonly Dictionary<string, int> _slots = [];
 
     readonly Panel _overlay = new() { Dock = DockStyle.Fill, BackColor = Theme.Window, Visible = false };
     readonly Label _overlayText = new() { AutoSize = false, Dock = DockStyle.Top, Height = 34, TextAlign = ContentAlignment.BottomCenter, Font = Theme.Title, ForeColor = Theme.Text };
@@ -158,11 +161,14 @@ sealed class MainForm : Form
             LoadProfiles();
             if (StartTab > 0 && StartTab < _tabs.TabCount) _tabs.SelectedIndex = StartTab;
             if (!_startHidden && _store.Meta("welcome") != "1") BeginInvoke(ShowWelcome);
+            else if (!_startHidden && StartDialog == null) BeginInvoke(() => AskSteamOption());
             if (StartEdit != null) OpenEditorWhenReady(StartEdit);
-            if (StartDialog == "steam") BeginInvoke(() => { using var f = new SteamOptionForm(); f.ShowDialog(this); });
+            if (StartDialog == "steam") BeginInvoke(() => AskSteamOption(always: true));
+            if (StartDialog == "about") BeginInvoke(() => { using var f = new AboutForm(); f.ShowDialog(this); });
             if (StartDialog == "link") BeginInvoke(async () => { for (int i = 0; i < 100 && (_busy || _original == null); i++) await Task.Delay(200); ShowLink(); });
             if (StartDialog == "backups") BeginInvoke(async () => { while (Selected == null || _busy) await Task.Delay(200); ShowBackups(); });
             _timer.Start();
+            LoadGameMap();
             if (!DateTime.TryParse(_store.Meta("update_check"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var last)
                 || DateTime.UtcNow - last > TimeSpan.FromDays(1))
                 CheckUpdates(manual: false);
@@ -201,6 +207,11 @@ sealed class MainForm : Form
         _link.LinkClicked += (_, _) => ShowLink();
         _play.Click += async (_, _) => await PlayClicked();
         _syncOnly.Click += async (_, _) => await SyncClicked(launch: false);
+        _buttonTips.SetToolTip(_syncOnly, T("Записать сохранение «OCS · офлайн …», не запуская игру", "Write the save \"OCS · offline …\" without starting the game"));
+        _buttonTips.SetToolTip(_play, T("Записать всё, что случилось без вас, в новое сохранение «OCS · офлайн …» и запустить игру",
+                                        "Write everything that happened while you were away into a new save \"OCS · offline …\" and start the game"));
+        _buttonTips.SetToolTip(_mNet, T("Оплату рейсов, начатых и законченных без игры, OCS считает по тому, что игра платила вашим водителям раньше. Рейс в пути оплатит сама игра.",
+                                        "Pay for jobs that start and finish while the game is closed is OCS's estimate, based on what the game paid your drivers before. The job in progress is paid by the game."));
         _menuBtn.Click += (_, _) => _settingsMenu.Show(_menuBtn, new Point(0, _menuBtn.Height));
         return header;
     }
@@ -297,6 +308,7 @@ sealed class MainForm : Form
         Col("progress", T("Выполнено", "Done"), 112);
         Col("eta", T("Доставка", "Delivery"), 110, right: true);
         Col("offline", T("Офлайн", "Offline"), 104, right: true);
+        g.Columns["offline"]!.ToolTipText = T("Рейсов, закрытых офлайн · заработано чистыми", "Jobs done offline · net earned");
         g.CellPainting += PaintCell;
         g.SelectionChanged += (_, _) => { ShowCard(); _map.SelectedId = g.CurrentRow?.Tag as string; _map.Invalidate(); };
     }
@@ -314,7 +326,19 @@ sealed class MainForm : Form
         {
             if (row.Selected) using (var a = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(a, e.CellBounds.X, e.CellBounds.Y, 3, e.CellBounds.Height);
             var id = row.Tag as string ?? "";
-            Portraits.DrawRound(e.Graphics, Portraits.For(AvatarOf(id)), new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 4, 26, 26), "");
+            var face = new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 4, 26, 26);
+            Portraits.DrawRound(e.Graphics, Portraits.For(AvatarOf(id)), face, "");
+            // the driver's colour on the map
+            if (_slots.TryGetValue(id, out var slot))
+            {
+                var (color, dashed) = Theme.DriverColor(slot);
+                using var ring = new Pen(color, 2.5f);
+                if (dashed) ring.DashPattern = [2f, 1.2f];
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                face.Inflate(1, 1);
+                e.Graphics.DrawEllipse(ring, face);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
+            }
             var r = new Rectangle(e.CellBounds.X + 40, e.CellBounds.Y, e.CellBounds.Width - 44, e.CellBounds.Height);
             TextRenderer.DrawText(e.Graphics, e.Value?.ToString(), Theme.Base, r, ink, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
@@ -344,9 +368,9 @@ sealed class MainForm : Form
         Cols(_log, (T("Время", "Time"), 120, false), (T("Событие", "Event"), 1000, false));
         Cols(_warnings, (T("Что", "What"), 900, false));
         Cols(_statDrivers, (T("Водитель", "Driver"), 140, false), (T("Рейсов", "Jobs"), 60, true), (T("Км", "Km"), 70, true),
-            (T("Чистыми", "Net"), 110, true), (T("Опыт", "XP"), 70, true), (T("В журнале игры", "In game log"), 120, true));
+            (T("Чистыми", "Net"), 110, true), (T("Опыт", "XP"), 70, true), (T("Всего по журналу игры", "All-time (game log)"), 150, true));
         Cols(_accuracy, (T("Водитель", "Driver"), 140, false), (T("Груз", "Cargo"), 140, false), (T("Оценка", "Estimate"), 110, true),
-            (T("Игра заплатила", "Game paid"), 110, true), (T("Ошибка", "Error"), 70, true));
+            (T("Игра заплатила", "Game paid"), 110, true), (T("Расхождение", "Difference"), 96, true));
 
         var stats = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Window };
         stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -394,7 +418,7 @@ sealed class MainForm : Form
         _driverChart.Title = T("Прибыль по водителям, 14 дней", "Profit per driver, 14 days");
         _balanceChart.Title = T("Баланс, если не играть 7 дней (прогноз)", "Balance if the game stays closed for 7 days (forecast)");
         _forecastDayChart.Title = T("Изменение баланса по дням: рейсы минус кредиты (прогноз)", "Balance change per day: jobs minus loans (forecast)");
-        _balanceChart.Empty = T("Прогноз появится, когда игра закрыта и есть сохранение", "The forecast appears while the game is closed");
+        _balanceChart.Empty = T("Прогноз появится, когда игра закрыта и есть сохранение", "The forecast appears while the game is closed and there is a save");
 
         var mods = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Window };
         mods.Controls.Add(_mods);
@@ -408,7 +432,7 @@ sealed class MainForm : Form
         _warnPage.Text = T("Предупреждения", "Warnings");
         _warnPage.Controls.Add(_warnings);
         _tabs.TabPages.Add(_warnPage);
-        _planPage.Text = T("План синхронизации", "Sync plan");
+        _planPage.Text = T("Что запишет синхронизация", "What the sync will write");
         _planPage.Controls.Add(_plan);
         _tabs.TabPages.Add(_planPage);
         _tabs.TabPages.Add(Page(T("Журнал", "Log"), _log));
@@ -440,8 +464,8 @@ sealed class MainForm : Form
 
     void BuildSettingsMenu()
     {
-        var offline = new ToolStripMenuItem(T("После доставки — сразу новый рейс (оплата закрытых рейсов по оценке)", "After delivery — take a new job right away (completed jobs paid by estimate)"));
-        var game = new ToolStripMenuItem(T("После доставки — ждать игру (доставку оплачивает игра)", "After delivery — wait for the game (the game pays the delivery)"));
+        var offline = new ToolStripMenuItem(T("Водители берут новые рейсы, пока игра закрыта (оплата — оценка OCS)", "Drivers take new jobs while the game is closed (pay is OCS's estimate)"));
+        var game = new ToolStripMenuItem(T("После одной доставки водитель ждёт, пока вы не запустите игру (платит только игра)", "After one delivery a driver waits until you start the game (only the game pays)"));
         void SyncPolicy()
         {
             offline.Checked = _svc.Settings.Policy == NextJobPolicy.Offline;
@@ -473,13 +497,14 @@ sealed class MainForm : Form
         _settingsMenu.Items.AddRange([
             new ToolStripMenuItem(T("Как это работает…", "How it works…"), null, (_, _) => ShowWelcome()), new ToolStripSeparator(),
             offline, game, new ToolStripSeparator(), notify, autostart, lang,
-            new ToolStripMenuItem(T("Запуск через Steam…", "Start from Steam…"), null, (_, _) => { using var f = new SteamOptionForm(); f.ShowDialog(this); }),
+            new ToolStripMenuItem(T("Запуск через Steam…", "Start from Steam…"), null, (_, _) => AskSteamOption(always: true)),
             new ToolStripSeparator(),
             new ToolStripMenuItem(T("Восстановить из резервной копии…", "Restore from a backup…"), null, (_, _) => ShowBackups()),
             new ToolStripMenuItem(T("Открыть папку резервных копий", "Open backups folder"), null, (_, _) => OpenFolder(Path.Combine(Path.GetDirectoryName(Store.DefaultPath)!, "backups"))),
             new ToolStripMenuItem(T("Открыть папку профиля", "Open profile folder"), null, (_, _) => { if (Selected is { } p) OpenFolder(p.Dir); }),
             new ToolStripSeparator(),
             _updateItem,
+            new ToolStripMenuItem(T("О программе…", "About…"), null, (_, _) => { using var f = new AboutForm(); f.ShowDialog(this); }),
             new ToolStripMenuItem(T("Выход", "Exit"), null, (_, _) => ExitApp()),
         ]);
         _updateItem.Click += (_, _) => { if (_update != null) OfferUpdate(_update); else CheckUpdates(manual: true); };
@@ -508,7 +533,7 @@ sealed class MainForm : Form
             _updateItem.Text = T($"Обновить до {r.Tag}…", $"Update to {r.Tag}…");
             if (manual) OfferUpdate(r);
             else if (Notifications)
-                _tray.ShowBalloonTip(5000, "OCS", T($"Доступна версия {r.Tag} — Настройки → Обновить.", $"Version {r.Tag} is available — Settings → Update."), ToolTipIcon.Info);
+                _tray.ShowBalloonTip(5000, "OCS", T($"Доступна версия {r.Tag}: Настройки → «Обновить до {r.Tag}».", $"Version {r.Tag} is available: Settings → \"Update to {r.Tag}\"."), ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
@@ -561,6 +586,49 @@ sealed class MainForm : Form
         using var w = new WelcomeForm();
         w.ShowDialog(this);
         _store.SetMeta("welcome", "1");
+        AskSteamOption();
+    }
+
+    const string SteamOptionDoneKey = "steam_option_done";
+    bool _steamAsked, _steamWanted;
+
+    // Without the Steam launch option, starting the game from Steam loses the offline time, so OCS asks for it once
+    // a session until the player says it is pasted. After that it asks again only when Steam's own settings,
+    // saved since, show the line missing or pointing at another OCS.
+    void AskSteamOption(bool always = false)
+    {
+        if (!always)
+        {
+            // while the window is busy or another dialog is open, it asks once that is over (see RefreshState)
+            _steamWanted = true;
+            if (_steamAsked || _busy || !Visible || OwnedForms.Any(f => f.Visible)) return;
+        }
+        _steamAsked = true;
+        var (state, changed) = SteamConfig.Check(Application.ExecutablePath);
+        if (!always)
+        {
+            if (state == LaunchOptionState.Set) return;
+            if (DateTime.TryParse(_store.Meta(SteamOptionDoneKey), null, System.Globalization.DateTimeStyles.RoundtripKind, out var done)
+                && state != LaunchOptionState.OtherPath && !(state == LaunchOptionState.Missing && changed > done)) return;
+        }
+        using var f = new SteamOptionForm(state);
+        if (f.ShowDialog(this) == DialogResult.OK) _store.SetMeta(SteamOptionDoneKey, DateTime.UtcNow.ToString("O"));
+    }
+
+    // the game started without a sync makes a new save, and the offline time counted so far is dropped
+    void StartWithoutSync()
+    {
+        if (_state is { CanSync: true, ElapsedMinutes: > 0 } st && MessageBox.Show(this,
+                T($"Запустить без синхронизации? Офлайн-прогресс за {LauncherService.FormatSpan(st.ElapsedMinutes)} не попадёт в игру, а после выхода из игры отсчёт начнётся заново.",
+                  $"Start without syncing? {LauncherService.FormatSpan(st.ElapsedMinutes)} of offline progress won't reach the game, and counting starts over when you quit."),
+                T("Запуск без синхронизации", "Start without sync"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+        LauncherService.LaunchGame();
+    }
+
+    void OpenFromTray()
+    {
+        ShowWindow();
+        BeginInvoke(() => AskSteamOption());
     }
 
     void SwitchLanguage(bool english)
@@ -574,7 +642,7 @@ sealed class MainForm : Form
     void BuildTray()
     {
         _tray.ContextMenuStrip = _trayMenu;
-        _tray.DoubleClick += (_, _) => ShowWindow();
+        _tray.DoubleClick += (_, _) => OpenFromTray();
         _tray.BalloonTipClicked += (_, _) => ShowWindow();
         _trayMenu.Opening += (_, _) => FillTrayMenu();
         FillTrayMenu();
@@ -614,11 +682,11 @@ sealed class MainForm : Form
         else if (st.Blocker != null) _trayMenu.Items.Add(Info(Trunc(st.Blocker, 70)));
 
         _trayMenu.Items.Add(new ToolStripSeparator());
-        _trayMenu.Items.Add(new ToolStripMenuItem(T("Открыть", "Open"), null, (_, _) => ShowWindow()) { Font = Theme.Bold });
+        _trayMenu.Items.Add(new ToolStripMenuItem(T("Открыть", "Open"), null, (_, _) => OpenFromTray()) { Font = Theme.Bold });
         _trayMenu.Items.Add(new ToolStripMenuItem(T("Синхронизировать и запустить ETS2", "Sync and start ETS2"), null, async (_, _) => { ShowWindow(); await PlayClicked(); }) { Enabled = !_busy && st is { GameRunning: false, Profile.Connected: true } });
         _trayMenu.Items.Add(new ToolStripMenuItem(T("Только синхронизировать", "Sync only"), null, async (_, _) => { ShowWindow(); await SyncClicked(false); }) { Enabled = !_busy && st?.CanSync == true });
-        _trayMenu.Items.Add(new ToolStripMenuItem(T("Запустить ETS2 без синхронизации", "Start ETS2 without sync"), null, (_, _) => LauncherService.LaunchGame()) { Enabled = st is { GameRunning: false } });
-        _trayMenu.Items.Add(new ToolStripMenuItem(T("Обновить", "Refresh"), null, (_, _) => RefreshState()));
+        _trayMenu.Items.Add(new ToolStripMenuItem(T("Запустить ETS2 без синхронизации", "Start ETS2 without sync"), null, (_, _) => StartWithoutSync()) { Enabled = st is { GameRunning: false } });
+        _trayMenu.Items.Add(new ToolStripMenuItem(T("Перечитать сохранение", "Re-read the save"), null, (_, _) => RefreshState()));
         _trayMenu.Items.Add(new ToolStripSeparator());
         var notify = new ToolStripMenuItem(T("Уведомления", "Notifications")) { Checked = Notifications, CheckOnClick = true };
         notify.CheckedChanged += (_, _) => Notifications = notify.Checked;
@@ -791,6 +859,7 @@ sealed class MainForm : Form
             HideBusy();
         }
         if (_refreshAgain) { _refreshAgain = false; RefreshState(); }
+        else if (_steamWanted && !_steamAsked) BeginInvoke(() => AskSteamOption());
     }
 
     StatsData GatherStats(LauncherState st)
@@ -829,7 +898,7 @@ sealed class MainForm : Form
             _plan.Text = T($"Баланс {Money(outp.MoneyBefore)} → {Money(outp.MoneyAfter)}\r\n", $"Balance {Money(outp.MoneyBefore)} → {Money(outp.MoneyAfter)}\r\n") +
                          T($"Изменений полей: {outp.Editor.ChangedFields.Count}, новых записей: {outp.Editor.AddedUnits.Count}, удалено: {outp.Editor.RemovedUnits.Count}\r\n\r\n",
                            $"Changed fields: {outp.Editor.ChangedFields.Count}, new units: {outp.Editor.AddedUnits.Count}, removed: {outp.Editor.RemovedUnits.Count}\r\n\r\n") +
-                         string.Join("\r\n", outp.Summary);
+                         string.Join("\r\n", outp.Summary.Select(Summary));
         }
         catch (Exception ex) { _plan.Text = T("Проверка синхронизации не прошла:\r\n", "Sync check failed:\r\n") + ex.Message; }
     }
@@ -856,7 +925,7 @@ sealed class MainForm : Form
             : st?.Profile.Cloud == true ? T($"Создать «{ProfileSync.Prefix}{st.Profile.Name}»", $"Create \"{ProfileSync.Prefix}{st.Profile.Name}\"")
             : T("Подключить профиль", "Connect profile");
         _status.Text = T($"Обновлено {DateTime.Now:HH:mm:ss}", $"Updated {DateTime.Now:HH:mm:ss}") +
-            (st?.Base is { } b ? T($"   ·   база: сохранение «{b.Slot}», игровое время {SaveSnapshot.FormatGameTime(b.GameTime)}",
+            (st?.Base is { } b ? T($"   ·   отсчёт от сохранения «{b.Slot}», игровое время {SaveSnapshot.FormatGameTime(b.GameTime)}",
                                    $"   ·   base: save \"{b.Slot}\", game time {SaveSnapshot.FormatGameTime(b.GameTime)}") : "") +
             $"   ·   {_svc.Defs.Source}   ·   {T("валюта", "currency")} {_cur.Code}" +
             (st?.LastSyncLoaded switch
@@ -904,6 +973,10 @@ sealed class MainForm : Form
         _mBalance.Note = T($"  сейчас {Money(st.BaseMoney)}", $"  now {Money(st.BaseMoney)}") +
             (sim.Loans is { Payments: > 0 } lp ? T($" · кредиты −{Money(lp.Total)}", $" · loans −{Money(lp.Total)}") : "");
 
+        _slots.Clear();
+        foreach (var (id, i) in sim.Drivers.Select(d => d.Driver.Id).Distinct()
+                     .OrderBy(id => Portraits.NumberOf(id) is var n and >= 0 ? n : int.MaxValue).ThenBy(id => id, StringComparer.Ordinal).Select((id, i) => (id, i)))
+            _slots[id] = i;
         foreach (var d in sim.Drivers)
         {
             var v = BuildView(d, sim, st);
@@ -927,6 +1000,47 @@ sealed class MainForm : Form
         return Math.Min(real, sim.VirtualNow + 2);
     }
 
+    // The game's own map for the map tab. The first read after a game update takes about half a minute;
+    // until it is there (or when the game's files cannot be read) the tab shows the schematic map.
+    void LoadGameMap()
+    {
+        _map.Status = T("Читаю карту из файлов игры…", "Reading the map from the game's files…");
+        Task.Run(() =>
+        {
+            GameMap? world = null;
+            Bitmap? backdrop = null;
+            try
+            {
+                var game = GameDefs.FindGameDir();
+                if (game != null)
+                {
+                    var cache = Path.GetDirectoryName(Store.DefaultPath)!;
+                    int shown = -1;
+                    world = GameMapReader.LoadOrRead(game, cache, (done, all) =>
+                    {
+                        int pct = done * 100 / Math.Max(1, all);
+                        if (pct <= Interlocked.Exchange(ref shown, Math.Max(shown, pct))) return;
+                        Post(() => { _map.Status = T($"Читаю карту из файлов игры… {pct}%", $"Reading the map from the game's files… {pct}%"); _map.Invalidate(); });
+                    });
+                    if (world != null) backdrop = MapBackdrop.Load(game, cache, GameMapReader.Stamp(game));
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { world = null; }
+            Post(() =>
+            {
+                _map.Status = world != null ? null : T("Карту игры прочитать не удалось — показана схема.", "The game's map could not be read: this is a schematic one.");
+                if (world != null) _map.SetWorld(world, backdrop); else _map.Invalidate();
+            });
+        });
+        void Post(Action a)
+        {
+            try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch (InvalidOperationException) { }
+        }
+    }
+
+    // "company.city" of a job's end, the way the map names the yards
+    static string? Yard(string company) => company.Split('.') is { Length: >= 2 } p ? GameMap.CompanyKey(p[^2], p[^1]) : null;
+
     void RenderMap(LauncherState? st)
     {
         _map.Cities = _svc.Defs.CityNames.Keys.ToList();
@@ -940,9 +1054,12 @@ sealed class MainForm : Form
         {
             var v = _views.GetValueOrDefault(d.Driver.Id);
             var job = d.Outcome == DriverOutcome.NativeDeliveredByGame ? null : d.Current ?? d.EmptyRun;
-            return new MapTruck(d.Driver.Id, v?.Title ?? DriverName(d.Driver.Id), v?.StateColor ?? Theme.Idle, v?.State ?? "",
+            var (color, dashed) = Theme.DriverColor(_slots.GetValueOrDefault(d.Driver.Id, -1));
+            return new MapTruck(d.Driver.Id, v?.Title ?? DriverName(d.Driver.Id), color, v?.State ?? "",
                 d.CityAtEnd, d.Driver.Garage.Replace("garage.", ""), job?.Offer.SourceCity, job?.Offer.TargetCity, job?.Schedule,
-                job == null ? null : job.Empty ? T("без груза", "no cargo") : _svc.Defs.CargoName(job.Offer.CargoToken), v?.Delivery);
+                job == null ? null : job.Empty ? T("без груза", "no cargo") : _svc.Defs.CargoName(job.Offer.CargoToken), v?.Delivery,
+                job == null ? null : Yard(job.Offer.SourceCompany), job == null ? null : Yard(job.Offer.TargetCompany), job?.Offer.FerryMinutes > 0,
+                dashed);
         }).ToList();
     }
 
@@ -978,7 +1095,7 @@ sealed class MainForm : Form
         {
             var now = _fc[0];
             _forecastNote.Text = T(
-                "Что будет, если не запускать игру: та же симуляция, продолженная вперёд. Грузы будущих дней OCS подбирает сама, " +
+                "Что будет, если не запускать игру: та же симуляция, продолженная вперёд. Грузы будущих дней OCS подбирает сам, " +
                 "поэтому чем дальше, тем приблизительнее. Цифры — итог с начала офлайна.",
                 "What happens if the game stays closed: the same simulation, run further on. OCS picks the future days' jobs itself, " +
                 "so the further out, the rougher. Figures are totals since the offline time began.") +
@@ -1002,7 +1119,7 @@ sealed class MainForm : Form
                 var job = d.Current ?? d.EmptyRun;
                 var where = job != null
                     ? T($"в рейсе {City(job.Offer.SourceCity)} → {City(job.Offer.TargetCity)}", $"on a job {City(job.Offer.SourceCity)} → {City(job.Offer.TargetCity)}")
-                    : d.Outcome == DriverOutcome.NativeDeliveredByGame ? T($"ждёт игру в {City(d.CityAtEnd)}", $"waits for the game in {City(d.CityAtEnd)}")
+                    : d.Outcome == DriverOutcome.NativeDeliveredByGame ? T($"доставил, ждёт запуска игры (оплата при загрузке), {City(d.CityAtEnd)}", $"delivered, waiting for you to start the game (paid on load), {City(d.CityAtEnd)}")
                     : T($"свободен в {City(d.CityAtEnd)}", $"idle in {City(d.CityAtEnd)}") + (d.NoJobs ? T(" — нет подходящих грузов", " — no suitable jobs") : "");
                 int lvl0 = d.SkillsBefore.Level(rules), lvl = d.SkillsAfter.Level(rules);
                 _forecastDrivers.Items.Add(new ListViewItem([DriverName(d.Driver.Id),
@@ -1061,7 +1178,7 @@ sealed class MainForm : Form
         var active = _modList.Where(m => m.Active).ToList();
         int bad = active.Count(m => m.FitFor(version) is ModFit.Outdated or ModFit.Missing);
         _modsNote.Text = _modList.Count == 0 ? T("Модов нет или профиль не выбран", "No mods, or no profile selected")
-            : T($"ETS2 {version ?? "?"} · включено {active.Count} · с вопросами {bad} · не включены {_modList.Count - active.Count}   (двойной щелчок — открыть папку мода)",
+            : T($"ETS2 {version ?? "?"} · включено {active.Count} · с проблемами {bad} · не включены {_modList.Count - active.Count}   (двойной щелчок — открыть папку мода)",
                 $"ETS2 {version ?? "?"} · active {active.Count} · with issues {bad} · not active {_modList.Count - active.Count}   (double-click opens the mod's folder)");
     }
 
@@ -1092,10 +1209,10 @@ sealed class MainForm : Form
                 c.Actual is { } a2 && a2 != 0 ? $"{(double)(c.Estimate - a2) / Math.Abs(a2):+0%;-0%;0%}" : ""]));
         _accuracy.EndUpdate();
         _accuracyText.Text = done.Count == 0
-            ? T("Точность оценки: появится, когда игра оплатит рейсы, записанные лаунчером", "Estimate accuracy: appears once the game pays jobs written by the launcher")
-            : T($"Точность оценки: {done.Count} сверок, средняя ошибка {MeanError(done):P0}", $"Estimate accuracy: {done.Count} checks, mean error {MeanError(done):P0}");
+            ? T("Точность оценки: появится, когда игра оплатит рейсы, записанные OCS", "Estimate accuracy: appears once the game pays jobs written by OCS")
+            : T($"Точность оценки: сверено рейсов {done.Count}, в среднем расхождение {MeanError(done):P0}", $"Estimate accuracy: {done.Count} jobs checked, off by {MeanError(done):P0} on average");
         if (s is { CalibratedOn: > 0 })
-            _accuracyText.Text += T($"  ·  модель: {s.CalibratedOn} рейсов, оплаченных игрой", $"  ·  model: {s.CalibratedOn} deliveries paid by the game");
+            _accuracyText.Text += T($"  ·  оценка настроена по рейсам, оплаченным игрой: {s.CalibratedOn}", $"  ·  tuned on {s.CalibratedOn} deliveries the game paid");
     }
 
     static double MeanError(List<Store.Check> done) =>
@@ -1286,11 +1403,11 @@ sealed class MainForm : Form
     {
         if (MessageBox.Show(this, T(
                 $"Создать локальную копию «{ProfileSync.Prefix}{p.Name}» и работать с ней?\n\n" +
-                $"«{p.Name}» остаётся как есть, программа его не меняет. Офлайн-прогресс копится в «{ProfileSync.Prefix}{p.Name}»; " +
-                $"в любой момент его можно вернуть в «{p.Name}» (ссылка «Оригинал: {p.Name}»), чтобы играть дальше без программы.",
+                $"«{p.Name}» остаётся как есть, OCS его не меняет. Офлайн-прогресс копится в «{ProfileSync.Prefix}{p.Name}»; " +
+                $"в любой момент его можно вернуть в «{p.Name}» (ссылка «Оригинал: {p.Name}»), чтобы играть дальше без OCS.",
                 $"Create a local copy \"{ProfileSync.Prefix}{p.Name}\" and work with it?\n\n" +
-                $"\"{p.Name}\" stays as it is; the app does not change it. Offline progress builds up in \"{ProfileSync.Prefix}{p.Name}\", " +
-                $"and you can move it back to \"{p.Name}\" at any time (the \"Original: {p.Name}\" link) to keep playing without the app."),
+                $"\"{p.Name}\" stays as it is; OCS does not change it. Offline progress builds up in \"{ProfileSync.Prefix}{p.Name}\", " +
+                $"and you can move it back to \"{p.Name}\" at any time (the \"Original: {p.Name}\" link) to keep playing without OCS."),
                 T("Копия профиля", "Profile copy"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (_busy) return;
         _busy = true;
@@ -1309,13 +1426,14 @@ sealed class MainForm : Form
         if (_copy is { } existing) { SelectProfile(existing.Dir); return; }
         if (p.Cloud) { CreateCopyClicked(p); return; }
         if (MessageBox.Show(this, T(
-                $"Разрешить лаунчеру записывать в профиль «{p.Name}»?\n\n" +
+                $"Разрешить OCS записывать в профиль «{p.Name}»?\n\n" +
                 "Сначала будет сделана полная копия профиля (все сохранения) в папку резервных копий.\n" +
-                "Лаунчер никогда не меняет существующие сохранения: результат синхронизации пишется отдельным слотом «OCS · офлайн …», " +
-                "а перед каждой записью делается ещё одна копия.",
-                $"Allow the launcher to write to profile \"{p.Name}\"?\n\n" +
+                "OCS не меняет ваши сохранения: результат пишется в одно своё сохранение «OCS · офлайн …», следующая синхронизация его заменяет. " +
+                "Перед каждой записью делается ещё одна копия.",
+                $"Allow OCS to write to profile \"{p.Name}\"?\n\n" +
                 "A full backup of the profile (all saves) is made first.\n" +
-                "The launcher never changes existing saves: each sync is written as a separate slot \"OCS · offline …\", with another backup before every write."),
+                "OCS never changes your saves: the result goes into one save of its own, \"OCS · offline …\", which the next sync replaces. " +
+                "Another backup is made before every write."),
                 T("Подключить профиль", "Connect profile"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (_busy) return;
         _busy = true;
@@ -1353,7 +1471,7 @@ sealed class MainForm : Form
             HideBusy();
             var summary = T($"Офлайн {LauncherService.FormatSpan(st.ElapsedMinutes)}. Баланс {Money(outp.MoneyBefore)} → {Money(outp.MoneyAfter)}.\n\n",
                             $"Offline {LauncherService.FormatSpan(st.ElapsedMinutes)}. Balance {Money(outp.MoneyBefore)} → {Money(outp.MoneyAfter)}.\n\n") +
-                          string.Join("\n", outp.Summary.Take(25)) + (outp.Summary.Count > 25 ? "\n…" : "");
+                          string.Join("\n", outp.Summary.Take(25).Select(Summary)) + (outp.Summary.Count > 25 ? "\n…" : "");
             if (MessageBox.Show(this, summary + T("\n\nЗаписать сохранение «OCS · офлайн …»", "\n\nWrite the save \"OCS · offline …\"") + (launch ? T(" и запустить ETS2?", " and start ETS2?") : "?"),
                     T("Синхронизация", "Sync"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return false;
 
@@ -1367,12 +1485,10 @@ sealed class MainForm : Form
                 return false;
             }
             HideBusy();
-            if (launch)
-            {
-                MessageBox.Show(this, T("Сохранение записано. В игре: Загрузить → «OCS · офлайн …» (самое новое).", "Save written. In the game: Load → \"OCS · offline …\" (the newest)."),
-                    T("Готово", "Done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                LauncherService.LaunchGame();
-            }
+            MessageBox.Show(this, T("Сохранение записано. В игре нажмите «Продолжить»: загрузится «OCS · офлайн …», самое новое сохранение.",
+                                    "Save written. In the game press Continue: it loads \"OCS · offline …\", the newest save."),
+                T("Готово", "Done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (launch) LauncherService.LaunchGame();
             return true;
         }
         finally
@@ -1415,7 +1531,7 @@ sealed class MainForm : Form
         {
             e.Cancel = true;
             Hide();
-            if (Notifications) _tray.ShowBalloonTip(3000, "OCS", T("Лаунчер работает в трее и следит за игрой.", "The launcher keeps running in the tray."), ToolTipIcon.Info);
+            if (Notifications) _tray.ShowBalloonTip(3000, "OCS", T("OCS работает в трее и следит за игрой.", "OCS keeps running in the tray and watches the game."), ToolTipIcon.Info);
             return;
         }
         _tray.Visible = false;
@@ -1436,6 +1552,13 @@ sealed class MainForm : Form
     string Advice(Advice a) => a.DriverId != null && _custom.GetValueOrDefault(a.DriverId)?.Name is { } n
         ? a.Text.Replace(Num(a.DriverId), n)
         : a.Text;
+
+    // sync summary lines start with "Driver #108:"; a driver the player named goes by that name
+    string Summary(string line)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(line, "^" + System.Text.RegularExpressions.Regex.Escape(T("Водитель №", "Driver #")) + @"(\d+):");
+        return m.Success && _custom.GetValueOrDefault("driver." + m.Groups[1].Value)?.Name is { } n ? n + line[(m.Length - 1)..] : line;
+    }
 
     static string When(DateTime t)
     {

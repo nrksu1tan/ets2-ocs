@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="TruckLib" Version="0.5.4" />
     <PackageReference Include="TruckLib.HashFs" Version="0.2.7" />
   </ItemGroup>
 

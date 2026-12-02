@@ -37,6 +37,23 @@ static class Theme
 
     public static readonly Color MapBack = Color.FromArgb(17, 20, 23);
     public static readonly Color CityDot = Color.FromArgb(70, 78, 87);
+    // over the game's map picture
+    public static readonly Color MapRoad = Color.FromArgb(132, 139, 148);
+    public static readonly Color MapRoadEdge = Color.FromArgb(24, 27, 31);
+    public static readonly Color MapFerry = Color.FromArgb(70, 122, 176);
+    public static readonly Color MapCity = Color.FromArgb(214, 217, 221);
+
+    // One colour per driver on the map and around the portrait. Eight hues in a fixed order that stays apart for
+    // colour-blind eyes too (checked against the map's land colour); a ninth driver takes the first hue again with a
+    // dashed line, so no two drivers look the same.
+    static readonly Color[] DriverHues =
+    [
+        Color.FromArgb(0x33, 0x8c, 0xed), Color.FromArgb(0xe7, 0x66, 0x24), Color.FromArgb(0x00, 0xa8, 0x88), Color.FromArgb(0xd2, 0x8e, 0x05),
+        Color.FromArgb(0xe2, 0x4d, 0x8b), Color.FromArgb(0x0a, 0xac, 0x23), Color.FromArgb(0x98, 0x87, 0xef), Color.FromArgb(0xeb, 0x62, 0x63),
+    ];
+
+    public static (Color Color, bool Dashed) DriverColor(int slot) =>
+        slot < 0 ? (Idle, false) : (DriverHues[slot % DriverHues.Length], slot / DriverHues.Length % 2 == 1);
     public static readonly Color SkillGained = Color.FromArgb(84, 156, 230);
 
     static readonly HashSet<string> Families = new(new System.Drawing.Text.InstalledFontCollection().Families.Select(f => f.Name));
@@ -435,59 +452,5 @@ sealed class TabStrip : Control
         base.OnMouseDown(e);
         int h = HitAt(e.Location);
         if (h >= 0) _tabs.SelectedIndex = h;
-    }
-}
-
-static class AppIcon
-{
-    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
-
-    public static Icon Create(int size, Color? dot = null)
-    {
-        using var bmp = Draw(size, dot);
-        var h = bmp.GetHicon();
-        var icon = (Icon)Icon.FromHandle(h).Clone();
-        DestroyIcon(h);
-        return icon;
-    }
-
-    public static Bitmap Draw(int size, Color? dot = null)
-    {
-        var bmp = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Color.Transparent);
-        float s = size / 32f;
-        using var body = new SolidBrush(Theme.Accent);
-        using var rounded = Rounded(new RectangleF(1 * s, 1 * s, 30 * s, 30 * s), 4 * s);
-        g.FillPath(body, rounded);
-        using var ink = new SolidBrush(Theme.Header);
-        g.FillRectangle(ink, 5 * s, 9 * s, 13 * s, 11 * s);
-        g.FillRectangle(ink, 19 * s, 12 * s, 8 * s, 8 * s);
-        using var win = new SolidBrush(Theme.Accent);
-        g.FillRectangle(win, 21 * s, 13.5f * s, 4 * s, 3 * s);
-        g.FillEllipse(ink, 7 * s, 20 * s, 5 * s, 5 * s);
-        g.FillEllipse(ink, 20 * s, 20 * s, 5 * s, 5 * s);
-        if (dot is { } c)
-        {
-            using var ring = new SolidBrush(Theme.Header);
-            using var fill = new SolidBrush(c);
-            g.FillEllipse(ring, 19 * s, 19 * s, 13 * s, 13 * s);
-            g.FillEllipse(fill, 21 * s, 21 * s, 9 * s, 9 * s);
-        }
-        return bmp;
-    }
-
-    public static GraphicsPath Rounded(RectangleF r, float radius)
-    {
-        var p = new GraphicsPath();
-        if (radius < 0.5f) { p.AddRectangle(r); return p; }
-        float d = radius * 2;
-        p.AddArc(r.X, r.Y, d, d, 180, 90);
-        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure();
-        return p;
     }
 }

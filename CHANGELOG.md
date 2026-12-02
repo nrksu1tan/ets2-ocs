@@ -3,6 +3,28 @@
 All notable changes to OCS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0-beta] — 2026-12-02
+
+### Added
+- Map tab: the game's own map. The map picture and the road network are read from the game's archives (base game and
+  the map DLCs you own) and kept until the game updates; every job is drawn along the roads the truck takes, ferries
+  included. Zoom with the wheel, drag to move, double click for the whole company.
+- Every driver has a colour of their own: their route on the map, a chip with their name in the map's legend
+  (click it to select the driver) and a ring around their portrait in the driver list. A full dot is a truck on the
+  move, a ring one that stands.
+- The Steam launch option is asked for at start until it is set, with what is lost without it. OCS reads Steam's own
+  settings to check the line, and asks again when OCS was moved and the line points at the old place.
+- About window (*Settings → About…*): author, Telegram, GitHub.
+- `ocs map [from to]` in the CLI: reads the map and finds the way between two cities or yards.
+
+### Changed
+- New icon: a job's way from start to end, as drawn on the map. The exe now has its own icon in Explorer and on
+  the taskbar.
+- Plainer wording across the app: what a sync writes, which save to load, what each warning asks you to do;
+  "launcher" and "program" are now OCS everywhere.
+- "Start ETS2 without sync" asks first when there is offline progress it would drop.
+- "Sync only" also says which save to load afterwards.
+
 ## [0.3.1-beta] — 2026-11-30
 
 ### Fixed

@@ -4,45 +4,55 @@ namespace Ocs.Launcher;
 
 sealed class WelcomeForm : Form
 {
+    static readonly int MaxDays = new Ocs.Core.LauncherSettings().MaxOfflineDays;
+
     readonly (string Title, string Body)[] _pages =
     [
         (T("Компания работает, пока игра закрыта", "Your company keeps working while the game is closed"),
          T("OCS продолжает рейсы ваших наёмных водителей по реальному времени: час в жизни — час в рейсе. " +
-           "Водитель, который был в пути, доедет; кто доставил груз — возьмёт новый заказ с рынка игры. " +
-           "Навыки, опыт и приоритеты обучения учитываются по правилам игры.",
-           "OCS continues your hired drivers' jobs in real time: one hour of your life is one hour on the road. " +
+           "Водитель, который был в пути, доедет; кто доставил груз, возьмёт новый заказ с рынка игры. " +
+           "Навыки, опыт и приоритеты обучения учитываются по правилам игры.\n\n" +
+           $"Учитывается до {MaxDays} дней без игры.",
+           "OCS continues your hired drivers' jobs in real time: one real hour is one hour on the road. " +
            "A driver who was on the road keeps driving; one who delivered takes a new job from the game's freight market. " +
-           "Skills, experience and training priorities follow the game's own rules.")),
+           "Skills, experience and training priorities follow the game's own rules.\n\n" +
+           $"Up to {MaxDays} days away are counted.")),
         (T("Как пользоваться", "How to use it"),
          T("1.  Выйдите из ETS2 как обычно.\n" +
-           "2.  OCS сидит в трее и считает, что делают водители.\n" +
-           "3.  Когда захотите играть — нажмите «Синхронизировать и запустить ETS2».\n" +
-           "4.  В игре загрузите сохранение «OCS · …» — оно самое свежее.\n\n" +
-           "Водители окажутся там, где должны быть, деньги — на счету компании.",
+           "2.  OCS считает, что делают водители. Держать его открытым не обязательно: время идёт от момента, " +
+           "когда игра сохранилась, даже если компьютер выключали.\n" +
+           "3.  Когда захотите играть, нажмите «Синхронизировать и запустить ETS2». Синхронизация записывает всё, " +
+           "что случилось без вас, в новое сохранение «OCS · офлайн …».\n" +
+           "4.  В игре нажмите «Продолжить»: загрузится «OCS · офлайн …», самое новое сохранение.",
            "1.  Quit ETS2 as usual.\n" +
-           "2.  OCS sits in the tray and works out what your drivers are doing.\n" +
-           "3.  When you want to play, press \"Sync and start ETS2\".\n" +
-           "4.  In the game, load the \"OCS · …\" save — it is the newest one.\n\n" +
-           "Drivers are where they should be, and the money is on the company account.")),
+           "2.  OCS works out what your drivers do. It doesn't have to stay open: time counts from when the game saved, " +
+           "even if the PC was off.\n" +
+           "3.  When you want to play, press \"Sync and start ETS2\". The sync writes everything that happened " +
+           "while you were away into a new save, \"OCS · offline …\".\n" +
+           "4.  In the game press Continue: it loads \"OCS · offline …\", the newest save.")),
         (T("Ваши сохранения в безопасности", "Your saves are safe"),
-         T("•  OCS никогда не меняет и не удаляет ваши сохранения — пишет только отдельный слот «OCS · …».\n" +
-           "•  Перед подключением профиля делается полная копия, перед каждой записью — ещё одна.\n" +
+         T("•  OCS не меняет и не удаляет ваши сохранения. Он пишет только в свой слот «OCS · офлайн …», " +
+           "каждая синхронизация его заменяет.\n" +
+           "•  Перед подключением профиля делается полная копия, перед каждой записью ещё одна.\n" +
            "•  Пишет только когда игра закрыта и проверяет каждую запись.\n" +
            "•  Ваш собственный персонаж, грузовик и опыт не трогаются.\n" +
-           "•  Не понравилось — загрузите в игре свой обычный autosave.",
-           "•  OCS never changes or deletes your saves — it only writes a separate \"OCS · …\" slot.\n" +
+           "•  Не понравилось? Загрузите в игре свой обычный autosave. Офлайн-прогресс тогда пропадёт, " +
+           "отсчёт начнётся заново от этого сохранения.",
+           "•  OCS never changes or deletes your saves. It writes only its own slot, \"OCS · offline …\", " +
+           "which each sync replaces.\n" +
            "•  A full backup is taken before a profile is connected, and another one before every write.\n" +
            "•  It writes only while the game is closed and verifies every write.\n" +
            "•  Your own character, truck and experience are never touched.\n" +
-           "•  Don't like the result? Load your usual autosave in the game.")),
+           "•  Don't like the result? Load your usual autosave in the game. The offline progress is then dropped " +
+           "and counting starts again from that save.")),
         (T("С чего начать", "Getting started"),
          T("Выберите профиль вверху и нажмите «Подключить профиль».\n\n" +
-           "Профили в Steam Cloud OCS не трогает: в игре откройте Профиль → Редактировать и снимите «Использовать Steam Cloud» — " +
-           "профиль станет локальным.\n\n" +
-           "Суммы, которые водители зарабатывают, пока игра закрыта, — оценка по формуле игры; рейс в пути после загрузки оплачивает сама игра.",
+           "Профиль в Steam Cloud? Вместо этого будет кнопка «Создать „OCS <имя>“»: OCS сделает локальную копию " +
+           "и будет работать с ней, оригинал не меняется. Прогресс потом можно вернуть в оригинал.\n\n" +
+           "Суммы, которые водители зарабатывают, пока игра закрыта, это оценка по формуле игры; рейс в пути после загрузки оплачивает сама игра.",
            "Pick your profile at the top and press \"Connect profile\".\n\n" +
-           "OCS does not touch Steam Cloud profiles: in the game open Profile → Edit and untick \"Use Steam Cloud\" — " +
-           "the profile becomes local.\n\n" +
+           "Steam Cloud profile? The button reads Create \"OCS <name>\" instead: OCS makes a local copy " +
+           "and works with it; the original stays untouched. You can move the progress back to the original later.\n\n" +
            "What drivers earn while the game is closed is an estimate using the game's formula; the job in progress is paid by the game itself after load.")),
     ];
 

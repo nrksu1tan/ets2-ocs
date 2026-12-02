@@ -77,7 +77,7 @@ sealed class BackupsForm : Form
             string what =
                 file.StartsWith("before-restore", StringComparison.Ordinal) ? T("весь профиль, перед восстановлением", "whole profile, before a restore")
                 : file.StartsWith("before-handback", StringComparison.Ordinal) ? T("весь профиль, перед переносом из OCS", "whole profile, before progress came back from OCS")
-                : file.StartsWith("before-take", StringComparison.Ordinal) ? T("весь профиль, перед прогрессом из основы", "whole profile, before taking the original's progress")
+                : file.StartsWith("before-take", StringComparison.Ordinal) ? T("весь профиль, перед переносом прогресса из оригинала", "whole profile, before taking the original's progress")
                 : file.StartsWith("before-connect", StringComparison.Ordinal) ? T("весь профиль, при подключении", "whole profile, at connect")
                 : b.Full ? T("весь профиль", "whole profile")
                 : T("перед синхронизацией", "before a sync");
